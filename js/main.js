@@ -4,7 +4,7 @@ import * as B from './bench.js';
 import { Sim, course, attached, idle, blueprint, balance, isRotor, isBelt, isFrame, cellsOf, STEP } from './sim.js';
 import { View, icon, SIZE } from './view.js';
 import { FACES, svg } from './faces.js';
-import { SAMPLES, build } from './samples.js';
+import { SAMPLES, build, sample } from './samples.js';
 import { setSky } from './sky.js';
 import * as S from './sound.js';
 
@@ -44,7 +44,7 @@ function title() {
     <div class="foot"><p>Собери механизм из шестерён, ремней и палок. Масса и инерция настоящие.</p>
     <div class="acts"><button class="lk" data-a="rules">Как играть</button><button class="lk" data-a="box">Песочница</button>${run ? '<button class="lk" data-a="new">Начать заново</button><button class="go" data-a="resume">Продолжить</button>' : '<button class="go" data-a="new">Начать</button>'}</div></div></main>`);
   const v = new View($('.demo')); let i = 0, sim = null, acc = 0;
-  const next = () => { sim = new Sim({ parts: build(SAMPLES[[2, 1, 0][i++ % 3]]), contract: { task: { kind: 'free' }, weather: 'clear', cond: 'none', seed: 1 }, n: 0, sandbox: true }); v.cam = null; };
+  const next = () => { sim = new Sim({ parts: build(sample(['Полный привод', 'Шагоход', 'Тележка', 'Паук'][i++ % 4])), contract: { task: { kind: 'free' }, weather: 'clear', cond: 'none', seed: 1 }, n: 0, sandbox: true }); v.cam = null; };
   next(); start(dt => { acc += dt; while (acc > STEP) { sim.step(); acc -= STEP; } if (sim.t > 9) next(); v.world(sim, { bare: true, snap: !v.cam }); });
 }
 function rules() {
@@ -127,6 +127,8 @@ function triggers(w, s) { // во время запуска лоток прев�
   t.innerHTML = list.map(p => p.d.torque ? `<div class="part motor"><span class="who">${ic(p.key)}<span class="nm">${PARTS[p.key].name}</span></span><span class="seg">${seg(p, -1, 'назад', 'M10 3L5 8l5 5')}${seg(p, 0, 'стоп', 'M4 4h8v8H4z')}${seg(p, 1, 'вперёд', 'M6 3l5 5-5 5')}</span></div>` : `<button class="part on" data-a="fire" data-id="${p.id}">${ic(p.key)}<span class="nm">${p.key === 'cargo' ? 'Отпустить груз' : PARTS[p.key].name}</span></button>`).join(''); paint(t);
 }
 const empty = w => { const p = idle(w.list)[0]; return p ? `<b>${PARTS[p.key].name}: на оси пусто, крутить нечего.</b> Перетащи колесо или ногу прямо на эту деталь или протяни от неё ремень к колесу.` : ''; };
+// нетронутый пример и на ходу помнит, что в нём нажимать
+const sig = l => l.map(p => [p.key, p.x, p.y, p.rot].join()).sort().join(' '), told = w => { const s = w.sandbox && SAMPLES.find(s => sig(build(s)) === sig(w.list) && (s.kind || 'free') === w.contract.task.kind); return s && `<span>${s.text}</span>`; };
 function tell(w, html) {
   const p = w.sel, d = p && PARTS[p.key]; let h = html;
   if (!h && p) h = p.key === 'cargo' ? '<b>Груз.</b> Его нужно доставить. Он тоже скрепляется с соседями.' : `${empty(w) || tellPart(p)} <span class="does">${d.turn ? '<button class="lk" data-a="turn">Повернуть</button>' : ''}${d.torque ? `<button class="lk" data-a="rev">${p.rev ? 'Крутить вперёд' : 'Крутить назад'}</button><button class="lk" data-a="hold">${p.wait ? 'Включать сразу' : 'Включать вручную'}</button>` : ''}<button class="lk" data-a="off">Убрать</button></span>`;
@@ -142,7 +144,7 @@ const at = (w, cx, cy) => { const [x, y] = w.view.toWorld(cx, cy); return [Math.
 const stackAt = (w, x, y) => [...w.list.filter(p => isRotor(p) && p.x === x && p.y === y).reverse(), ...w.list.filter(p => isBelt(p) && ((p.x === x && p.y === y) || (p.x2 === x && p.y2 === y))), ...[B.frameAt(w.list, x, y)].filter(Boolean)];
 function launch(w) {
   if (w.sim) return; if (w.list.length < 2) { S.jam(); return tell(w, '<b>К грузу ещё ничего не прикреплено.</b>'); }
-  const ok = attached(w.list); w.sel = w.pick = w.over = null; w.said = ''; w.sim = new Sim({ parts: w.list.filter(p => ok.has(p)), contract: w.contract, n: w.n, plans: w.plans, sandbox: w.sandbox }); w.paused = false; w.speed = 1; $('.battle').classList.add('running'); $('.say').textContent = ''; S.note(4); controls(w); tell(w, empty(w) || '<span>Приводами можно управлять на ходу: назад, стоп, вперёд.</span>');
+  const ok = attached(w.list); w.sel = w.pick = w.over = null; w.said = ''; w.sim = new Sim({ parts: w.list.filter(p => ok.has(p)), contract: w.contract, n: w.n, plans: w.plans, sandbox: w.sandbox }); w.paused = false; w.speed = 1; $('.battle').classList.add('running'); $('.say').textContent = ''; S.note(4); controls(w); tell(w, empty(w) || told(w) || '<span>Приводами можно управлять на ходу: назад, стоп, вперёд.</span>');
 }
 function halt(w) { w.sim = null; $('.battle').classList.remove('running'); w.view.cam = null; w.dirty = 60; w.view.look(w.W / 2, w.map().start - w.H / 2, w.view.w / (w.W + 1)); controls(w); tray(w); tell(w); if ($('.got')) $('.got').style.width = '0'; }
 function controls(w) {
@@ -179,7 +181,7 @@ function sandbox() {
   const all = Object.keys(PARTS).map(key => ({ id: 'k-' + key, key, lvl: 0 }));
   const w = { sandbox: true, list: box.list, W: 7, H: 6, n: box.n, plans: [], hand: () => all, use(c, card) { card.id = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }, give() {}, changed: () => put(BOX, box), done() {},
     hint: () => '<span>Все детали без счёта. Машина сохраняется сама.</span>' };
-  const cond = () => { w.contract = { task: { kind: box.kind }, weather: box.weather, cond: box.cond, seed: 7 }; w.cache = null; w.view && (w.view.cam = null, w.view.look(3.5, w.map().start - 3, w.view.w / 8), w.wake()); setSky(box.weather, box.cond, stageBand); $('.where').textContent = [box.kind === 'free' ? 'Песочница' : TASKS[box.kind].goal.slice(0, -1), box.weather !== 'clear' && WEATHER[box.weather].name, box.cond !== 'none' && CONDS[box.cond].name].filter(Boolean).join(', '); };
+  const cond = () => { w.contract = { task: { kind: box.kind }, weather: box.weather, cond: box.cond, seed: box.seed || 7 }; w.cache = null; w.view && (w.view.cam = null, w.view.look(3.5, w.map().start - 3, w.view.w / 8), w.wake()); setSky(box.weather, box.cond, stageBand); $('.where').textContent = [box.kind === 'free' ? 'Песочница' : TASKS[box.kind].goal.slice(0, -1), box.weather !== 'clear' && WEATHER[box.weather].name, box.cond !== 'none' && CONDS[box.cond].name].filter(Boolean).join(', '); };
   w.conditions = cond; cond(); workshop(w); controls(w); setSky(box.weather, box.cond, stageBand);
 }
 const CONDS_BOX = ['none', 'moon', 'heavy', 'bumpy', 'weak', 'double', 'fragile'];
@@ -187,7 +189,7 @@ function sheet(what) {
   const el = $('.sheet'); if (!el.hidden && el.dataset.w === what) { el.hidden = true; return; } el.hidden = false; el.dataset.w = what;
   const opts = (k, list, name) => `<div class="opts">${list.map(x => `<button data-a="set" data-k="${k}" data-v="${x}" aria-pressed="${box[k] === x}">${name(x)}</button>`).join('')}</div>`;
   const KIND = { free: 'Свободный полигон', deliver: 'Дорога', throw: 'Овраг', lower: 'Крыша, вниз', roof: 'Крыша, вверх', put: 'Контейнер', flip: 'Шкаф', saw: 'Столб', fight: 'Соперник', moon: 'Высота' };
-  el.innerHTML = what === 'samples' ? SAMPLES.map((s, i) => `<button class="plan" data-a="sample" data-i="${i}"><div><b>${s.name}</b><span class="soft">${s.text}</span></div></button>`).join('') : `<p class="soft">Место</p>${opts('kind', Object.keys(KIND), x => KIND[x])}<p class="soft">Погода</p>${opts('weather', Object.keys(WEATHER), x => WEATHER[x].name)}<p class="soft">Условие</p>${opts('cond', CONDS_BOX, x => CONDS[x].name)}<button class="go" data-a="setup">Готово</button>`;
+  el.innerHTML = what === 'samples' ? SAMPLES.map((s, i) => `${s.group ? `<h3 class="grp">${s.group}</h3>` : ''}<button class="plan" data-a="sample" data-i="${i}"><div><b>${s.name}</b><span class="soft">${s.text}</span></div></button>`).join('') : `<p class="soft">Место</p>${opts('kind', Object.keys(KIND), x => KIND[x])}<p class="soft">Погода</p>${opts('weather', Object.keys(WEATHER), x => WEATHER[x].name)}<p class="soft">Условие</p>${opts('cond', CONDS_BOX, x => CONDS[x].name)}<button class="go" data-a="setup">Готово</button>`;
 }
 
 // ——— итоги ———
@@ -242,7 +244,7 @@ const ACT = {
   fast: floor(w => { w.speed = w.speed > 1 ? 1 : 2.5; controls(w); }),
   pause: floor(w => { w.paused = !w.paused; controls(w); }), slow: floor(w => { w.speed = w.speed < 1 ? 1 : .25; controls(w); }),
   clear: floor(w => { w.list.splice(0, w.list.length, { id: 0, key: 'cargo', x: 3, y: 1, rot: 0 }); S.put(); changed(w); }), samples: () => sheet('samples'), setup: () => sheet('setup'),
-  sample: floor((w, el) => { w.list.splice(0, w.list.length, ...build(SAMPLES[el.dataset.i])); w.list.forEach((p, i) => { if (p.id) p.id = 'b' + Date.now().toString(36) + i; }); $('.sheet').hidden = true; S.note(5); changed(w); tell(w, `<b>${SAMPLES[el.dataset.i].name}.</b> <span>${SAMPLES[el.dataset.i].text}</span>`); }),
+  sample: floor((w, el) => { const s = SAMPLES[el.dataset.i]; Object.assign(box, { kind: s.kind || 'free', weather: 'clear', cond: 'none', seed: s.seed || 7 }); w.conditions(); w.list.splice(0, w.list.length, ...build(s)); w.list.forEach((p, i) => { if (p.id) p.id = 'b' + Date.now().toString(36) + i; }); $('.sheet').hidden = true; S.note(5); changed(w); tell(w, `<b>${SAMPLES[el.dataset.i].name}.</b> <span>${SAMPLES[el.dataset.i].text}</span>`); }),
   set: floor((w, el) => { box[el.dataset.k] = el.dataset.v; put(BOX, box); w.conditions(); weigh(w); paint($('#hand')); $$(`.sheet [data-k=${el.dataset.k}]`).forEach(b => b.setAttribute('aria-pressed', b === el)); }),
 };
 app.addEventListener('click', e => { if (eat) { eat = false; return; } const el = e.target.closest('[data-a]'); if (el && !el.disabled) ACT[el.dataset.a](el); });

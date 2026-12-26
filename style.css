@@ -120,3 +120,4 @@ button:not(:disabled):hover > .price { border-color: var(--tape); } .sold { visi
   .svc .go, .title .acts .go { margin-left: auto; } .title .acts { flex: 1; flex-wrap: wrap; gap: 14px 22px; } .title h1 { font-size: 27vw; margin-top: 7vh; } .title .foot { padding-top: 16px; } .deck button { width: 56px; padding: 6px 2px; } .how .rows { grid-template-columns: 1fr; gap: 8px; } .how .ic { width: 48px; height: 48px; } .how { gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .title h1 i, .part.new, .reel h2 { animation: none !important; } }
+.sheet .grp { font-weight: 400; font-size: 14px; color: var(--soft); margin: 26px 0 8px; } .sheet .grp:first-child { margin-top: 0; }

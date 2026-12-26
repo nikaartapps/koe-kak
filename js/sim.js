@@ -156,7 +156,7 @@ export class Sim {
       const a = h.fa.getUserData(), b = h.fb.getUserData(), A = h.fa.getBody(), Bd = h.fb.getBody(), ma = A.getMass(), mb = Bd.getMass(), im = (ma ? 1 / ma : 0) + (mb ? 1 / mb : 0), E = h.J * key(h).get(Bd) * im / 2; if (E < 6) continue;
       if ((a?.side === 'me' || b?.side === 'me') && this.t > .3) this.hit = Math.max(this.hit, E);
       if (E > 14) { const m = h.ct.getWorldManifold(null); if (m?.points?.[0]) this.sparks.push({ x: m.points[0].x, y: m.points[0].y, e: E, t: this.t }); }
-      if (this.t > .3) for (const [p, q] of [[a, b], [b, a]]) if (p?.key) this.pending.push([p, E * (q?.key === 'lom' && q.side !== p.side ? 3 : 1)]);
+      if (this.t > .3) for (const [p, q] of [[a, b], [b, a]]) if (p?.key && !(q?.pole && p.key === 'disk' && this.t - (p.hot ?? -9) < .5)) this.pending.push([p, E * (q?.key === 'lom' && q.side !== p.side ? 3 : 1)]);
     }
     this.blows.length = 0;
   }
@@ -203,6 +203,7 @@ export class Sim {
   }
   twister() { return 9 + Math.sin(this.t * .7) * 6; }
   saw() {
+    for (const p of this.parts) if (p.key === 'disk' && Math.abs(p.w || 0) > 3) p.hot = this.t; // раскрученный диск вгрызается в столб, а не бьётся о него
     if (!this.pole || this.pole.cut) return; const k = this.map.pole; let on = false;
     for (const p of this.parts) if (p.key === 'disk' && Math.abs(p.w || 0) > 3) for (let e = p.body.getContactList(); e; e = e.next) { const c = e.contact; if (!c.isTouching()) continue; const a = c.getFixtureA().getUserData(), b = c.getFixtureB().getUserData(); if ((a === p && b?.pole) || (b === p && a?.pole)) { on = true; this.pole.y = p.wy; this.pole.t += STEP * Math.min(1.6, Math.abs(p.w) / 8) * p.eff; this.sparks.push({ x: k.x - k.w / 2, y: p.wy, e: 20, t: this.t }); } }
     this.pole.on = on;
