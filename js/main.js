@@ -104,8 +104,8 @@ function battle() {
   const c = run.contract, b = run.battle, foe = FOES[c.foe];
   const mods = [c.weather !== 'clear' && WEATHER[c.weather], c.cond !== 'none' && CONDS[c.cond]].filter(Boolean);
   show(`<main class="screen battle ${b.size > 5 ? 'six' : ''} ${c.cond === 'reverse' ? 'rev' : ''}" style="--n:${b.size};--h:${b.handSize}">${top()}
-    <section class="brief"><div><h2>${c.task.name}</h2><div id="st"></div><div class="mods">${mods.map(m => `<span><b>${m.name}.</b> ${m.text}</span>`).join('')}${run.plans.length ? `<span class="owned">${run.plans.map(k => `<button data-a="tellplan" data-k="${k}" style="text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px">${PLANS[k].name}</button>`).join('')}</span>` : ''}</div></div>
-    <div class="foe"><div><b>${foe.name}</b><p>${foe.text}</p></div>${svg(FACES[c.foe])}</div></section>
+    <section class="brief"><div><h2>${c.task.name}</h2><div id="st"></div><div class="mods">${mods.map(m => `<button data-a="tell" data-n="${m.name}" data-t="${m.text}"><b>${m.name}.</b> <span class="long">${m.text}</span></button>`).join('')}${run.plans.length ? `<span class="owned">${run.plans.map(k => `<button data-a="tell" data-n="${PLANS[k].name}" data-t="${PLANS[k].text}" style="text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px">${PLANS[k].name}</button>`).join('')}</span>` : ''}</div></div>
+    <button class="foe" data-a="tell" data-n="${foe.name}" data-t="${foe.text}"><span><b>${foe.name}</b><span class="long">${foe.text}</span></span>${svg(FACES[c.foe])}</button></section>
     <div class="race" id="race"><u></u><i></i><span class="me num"></span><span class="to num"></span></div>
     <section class="stage" data-a="fast"><div class="ground"></div><p class="note" aria-live="polite"></p><div class="sum"></div><div class="slots"></div><svg id="cargo" aria-hidden="true"></svg></section>
     <section class="ctl"><p class="info"></p><button class="lk" data-a="swap"></button><button class="go" data-a="launch"></button></section>
@@ -242,7 +242,7 @@ const ACT = {
   },
   sell(el) { E.sellPlan(run, el.dataset.k); S.put(); save(); shop(); },
   add(el) { if (!busy) place(+el.dataset.id); }, back(el) { if (!busy) back(+el.dataset.id); },
-  tellplan(el) { const p = PLANS[el.dataset.k]; $('.info').innerHTML = `<b>${p.name}.</b> <span>${p.text}</span>`; },
+  tell(el) { if (!busy) $('.info').innerHTML = `<b>${el.dataset.n}.</b> <span>${el.dataset.t}</span>`; },
   swap() { if (!busy) { const old = new Set(run.battle.hand.map(c => c.id)); if (E.swap(run)) { fresh = run.battle.hand.filter(c => !old.has(c.id)).map(c => c.id); info = note = ''; S.click(); save(); draw(); } } },
   launch, fast() { if (busy) clock.fast = 5; },
   collect() { const last = run.n === E.LAST - 1; E.advance(run); go(last ? 'moon' : run.gift ? 'gift' : 'contract'); }, gift(el) { E.takeGift(run, el.dataset.k); S.note(7); go('contract'); }, endless() { go('contract'); },
