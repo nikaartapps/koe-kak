@@ -29,6 +29,8 @@ const ART = {
   val(g) { path(g, [0, 1, 2, 3, 4, 5].map(i => [Math.cos(i * T / 6) * .16, Math.sin(i * T / 6) * .16]), true); g.fillStyle = C.bg; g.fill(); g.stroke(); },
   plecho(g) { rect(g, -.12, -.06, 2.12, .12); line(g, .2, .06, 1.8, -.06, .2, -.06, 1.8, .06); ring(g, 0, 0, .16, true); },
   reyka(g) { rect(g, -.45, -.12, 2.9, .24); g.beginPath(); for (let x = -.4; x < 2.4; x += .314) { for (const s of [-1, 1]) { g.moveTo(x, s * .12); g.lineTo(x + .07, s * .22); g.lineTo(x + .16, s * .22); g.lineTo(x + .23, s * .12); } } g.stroke(); },
+  noga(g) { rect(g, -.05, -.05, .1, .62); g.beginPath(); g.moveTo(-.12, .5); g.lineTo(.08, .5); g.lineTo(.1, .6); g.quadraticCurveTo(.32, .62, .3, .75); g.lineTo(-.12, .75); g.closePath(); g.fillStyle = C.bg; g.fill(); g.stroke(); line(g, -.12, .69, .3, .69); ring(g, 0, 0, .09, true); },
+  kvadrat(g) { g.save(); g.globalAlpha *= .55; g.beginPath(); g.rect(-.45, -.45, .9, .9); g.fillStyle = C.bg; g.fill(); g.restore(); rect(g, -.45, -.45, .9, .9, false); rect(g, -.36, -.36, .72, .72, false); line(g, -.36, -.36, -.08, -.08, .36, .36, .08, .08, -.36, .36, -.08, .08, .36, -.36, .08, -.08); ring(g, 0, 0, .1); },
   mahovik(g) { ring(g, 0, 0, .8, .8); ring(g, 0, 0, .56); ring(g, 0, 0, .16); spokes(g, .16, .56, 4); for (let i = 0; i < 8; i++) dot(g, Math.cos(i * T / 8) * .68, Math.sin(i * T / 8) * .68, .03); },
   disk(g) { const p = []; for (let i = 0; i < 22; i++) { const a = i * T / 22; p.push([Math.cos(a) * .66, Math.sin(a) * .66], [Math.cos(a + .06) * .78, Math.sin(a + .06) * .78]); } path(g, p, true); g.save(); g.fillStyle = C.bg; g.globalAlpha *= .8; g.fill(); g.restore(); g.stroke(); ring(g, 0, 0, .24); dot(g, .44, 0); },
   lopasti(g) { for (let i = 0; i < 3; i++) { g.save(); g.rotate(i * T / 3); g.beginPath(); g.moveTo(.06, 0); g.bezierCurveTo(.2, -.24, .56, -.22, .7, -.02); g.bezierCurveTo(.5, .08, .2, .1, .06, 0); g.fillStyle = C.bg; g.fill(); g.stroke(); g.restore(); } ring(g, 0, 0, .1, true); },
@@ -48,12 +50,12 @@ const ART = {
 const BASE = { plecho: 3, lopasti: 1, lom: 1 }; // поворот, при котором рисунок смотрит как в ART
 export function art(g, key, o = {}) { g.save(); const p = PARTS[key]; if (p?.turn) { let k = o.rot || 0; if (key === 'plecho') k += 2; if (key === 'reyka') k += 3; g.rotate(k * T / 4); } (ART[key] || ART.korobka)(g, o); g.restore(); }
 const arrow = (g, d) => { g.save(); g.strokeStyle = C.tape; g.rotate(Math.atan2(d[1], d[0])); line(g, .56, 0, .82, 0, .82, 0, .73, -.07, .82, 0, .73, .07); g.restore(); };
-export const SIZE = { koleso: 1.5, koleso2: 2.5, shest2: 3.3, mahovik: 1.8, disk: 1.75, lopasti: 1.6, plecho: 2.4, reyka: 3.1, remen: 2.1, lom: 1.5, lyzhi: 1.5, shest: 1.25, val: .6 };
+export const SIZE = { koleso: 1.5, koleso2: 2.5, shest2: 3.3, mahovik: 1.8, disk: 1.75, lopasti: 1.6, plecho: 2.4, reyka: 3.1, remen: 2.1, lom: 1.5, lyzhi: 1.5, shest: 1.25, val: .6, noga: 1.2, kvadrat: 1.15 };
 export function icon(cv, key) { colours(); // значок в лотке и на свалке
   const d = Math.min(devicePixelRatio || 1, 3), w = cv.clientWidth || 60, h = cv.clientHeight || 60; cv.width = w * d; cv.height = h * d; const g = cv.getContext('2d'), size = SIZE[key] || 1.08, s = Math.min(w, h) * d / size;
   g.translate(w * d / 2, h * d / 2); g.scale(s, s); g.lineWidth = 1.25 * d / s; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = C.ink;
   if (key === 'remen') { g.translate(-.65, 0); belt(g, 0, 0, 1.3, 0, 0); ART.shkiv(g); g.translate(1.3, 0); ART.shkiv(g); return; }
-  if (key === 'plecho') g.translate(1, 0); if (key === 'reyka') g.translate(0, 1); if (key === 'lom') g.translate(-.25, 0); art(g, key);
+  if (key === 'plecho') g.translate(1, 0); if (key === 'reyka') g.translate(0, 1); if (key === 'lom') g.translate(-.25, 0); if (key === 'noga') g.translate(-.08, -.33); art(g, key);
 }
 function belt(g, x, y, x2, y2, run) { const a = Math.atan2(y2 - y, x2 - x), nx = -Math.sin(a) * .3, ny = Math.cos(a) * .3; line(g, x + nx, y + ny, x2 + nx, y2 + ny, x - nx, y - ny, x2 - nx, y2 - ny); g.save(); g.lineWidth *= 3; g.strokeStyle = C.tape; g.setLineDash([.1, .5]); g.lineDashOffset = run * .3; line(g, x + nx, y + ny, x2 + nx, y2 + ny); g.lineDashOffset = -run * .3; line(g, x - nx, y - ny, x2 - nx, y2 - ny); g.restore(); }
 const tape = (g, x, y, a) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = C.tape; g.fillRect(-.17, -.045, .34, .09); g.restore(); };

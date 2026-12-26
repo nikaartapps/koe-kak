@@ -52,12 +52,12 @@ function rules() {
   show(`<main class="screen how"><h2>Как играть</h2><div class="rows">
     ${row('palka', '<b>Каркас.</b> Палки, ящики и кирпичи скрепляются с соседними клетками. На них есть ось.')}
     ${row('homyak', '<b>Привод.</b> Хомяк, резинка, педали и мотор крутят то, что надето на их ось.')}
-    ${row('koleso', '<b>Колесо.</b> Надень на привод, и оно поедет. На палке катится свободно.')}
+    ${row('koleso', '<b>Колесо.</b> Надень на привод, и оно поедет. Нет колёс? Ноги и квадратное колесо тоже ковыляют.')}
     ${row('shest2', '<b>Шестерни.</b> Большая от маленькой крутится втрое медленнее и втрое сильнее. Соседние шестерни крутятся в разные стороны.')}
     ${row('remen', '<b>Ремень.</b> Передаёт вращение на дальнюю ось, в ту же сторону.')}
     ${row('val', '<b>Вал.</b> Сажает две детали на одну ось, например шестерню и колесо.')}</div>
     <p>Тяжёлое труднее разогнать и труднее остановить. Удар считается в джоулях: если энергия больше, чем держит крепление, деталь оторвётся. Синий крестик на верстаке показывает центр масс.</p>
-    <p>Из трёх запусков в зачёт идёт лучший. Машина остаётся на верстаке, её можно поправить.</p>
+    <p>Из трёх запусков в зачёт идёт лучший. За шик доплачивают: без круглых колёс +200, сальто вместе с грузом +150, полёт дольше секунды +100.</p>
     <div class="acts"><button class="go" data-a="home">Понятно</button><button class="lk" data-a="box">В песочницу</button></div></main>`);
 }
 
@@ -126,7 +126,7 @@ function triggers(w, s) { // во время запуска лоток прев�
   const seg = (p, d, name, path) => `<button data-a="drive" data-id="${p.id}" data-d="${d}" aria-label="${PARTS[p.key].name}: ${name}" aria-pressed="${(p.on ? p.dir : 0) === d}"><svg viewBox="0 0 16 16"><path d="${path}"/></svg></button>`;
   t.innerHTML = list.map(p => p.d.torque ? `<div class="part motor"><span class="who">${ic(p.key)}<span class="nm">${PARTS[p.key].name}</span></span><span class="seg">${seg(p, -1, 'назад', 'M10 3L5 8l5 5')}${seg(p, 0, 'стоп', 'M4 4h8v8H4z')}${seg(p, 1, 'вперёд', 'M6 3l5 5-5 5')}</span></div>` : `<button class="part on" data-a="fire" data-id="${p.id}">${ic(p.key)}<span class="nm">${p.key === 'cargo' ? 'Отпустить груз' : PARTS[p.key].name}</span></button>`).join(''); paint(t);
 }
-const empty = w => { const p = idle(w.list)[0]; return p ? `<b>${PARTS[p.key].name}: на оси пусто, крутить нечего.</b> Перетащи колесо прямо на эту деталь или протяни от неё ремень к колесу.` : ''; };
+const empty = w => { const p = idle(w.list)[0]; return p ? `<b>${PARTS[p.key].name}: на оси пусто, крутить нечего.</b> Перетащи колесо или ногу прямо на эту деталь или протяни от неё ремень к колесу.` : ''; };
 function tell(w, html) {
   const p = w.sel, d = p && PARTS[p.key]; let h = html;
   if (!h && p) h = p.key === 'cargo' ? '<b>Груз.</b> Его нужно доставить. Он тоже скрепляется с соседями.' : `${empty(w) || tellPart(p)} <span class="does">${d.turn ? '<button class="lk" data-a="turn">Повернуть</button>' : ''}${d.torque ? `<button class="lk" data-a="rev">${p.rev ? 'Крутить вперёд' : 'Крутить назад'}</button><button class="lk" data-a="hold">${p.wait ? 'Включать сразу' : 'Включать вручную'}</button>` : ''}<button class="lk" data-a="off">Убрать</button></span>`;
@@ -142,13 +142,13 @@ const at = (w, cx, cy) => { const [x, y] = w.view.toWorld(cx, cy); return [Math.
 const stackAt = (w, x, y) => [...w.list.filter(p => isRotor(p) && p.x === x && p.y === y).reverse(), ...w.list.filter(p => isBelt(p) && ((p.x === x && p.y === y) || (p.x2 === x && p.y2 === y))), ...[B.frameAt(w.list, x, y)].filter(Boolean)];
 function launch(w) {
   if (w.sim) return; if (w.list.length < 2) { S.jam(); return tell(w, '<b>К грузу ещё ничего не прикреплено.</b>'); }
-  const ok = attached(w.list); w.sel = w.pick = w.over = null; w.said = ''; w.sim = new Sim({ parts: w.list.filter(p => ok.has(p)), contract: w.contract, n: w.n, plans: w.plans, sandbox: w.sandbox }); w.paused = false; $('.battle').classList.add('running'); $('.say').textContent = ''; S.note(4); controls(w); tell(w, empty(w) || '<span>Приводами можно управлять на ходу: назад, стоп, вперёд.</span>');
+  const ok = attached(w.list); w.sel = w.pick = w.over = null; w.said = ''; w.sim = new Sim({ parts: w.list.filter(p => ok.has(p)), contract: w.contract, n: w.n, plans: w.plans, sandbox: w.sandbox }); w.paused = false; w.speed = 1; $('.battle').classList.add('running'); $('.say').textContent = ''; S.note(4); controls(w); tell(w, empty(w) || '<span>Приводами можно управлять на ходу: назад, стоп, вперёд.</span>');
 }
 function halt(w) { w.sim = null; $('.battle').classList.remove('running'); w.view.cam = null; w.dirty = 60; w.view.look(w.W / 2, w.map().start - w.H / 2, w.view.w / (w.W + 1)); controls(w); tray(w); tell(w); if ($('.got')) $('.got').style.width = '0'; }
 function controls(w) {
   const b = run?.battle, on = !!w.sim; $('.ctl .btns').innerHTML = w.sandbox
     ? on ? `<button class="lk" data-a="pause">${w.paused ? 'Дальше' : 'Пауза'}</button><button class="lk" data-a="slow">${w.speed < 1 ? 'Обычная скорость' : 'Замедлить'}</button><button class="go" data-a="end">На верстак</button>` : '<button class="lk" data-a="samples">Примеры</button><button class="lk" data-a="setup">Условия</button><button class="lk" data-a="clear">Очистить</button><button class="go" data-a="launch">Запустить</button>'
-    : on ? '<button class="go" data-a="end">Закончить запуск</button>' : `<button class="lk" data-a="swap" ${b.swaps && w.pick && b.draw.length ? '' : 'disabled'}>${b.swaps ? `Заменить деталь, ещё ${b.swaps}` : 'Замен нет'}</button><button class="go" data-a="launch">Запустить, ещё ${b.launches}</button>`;
+    : on ? `<button class="lk" data-a="fast">${w.speed > 1 ? 'Обычная скорость' : 'Ускорить'}</button><button class="go" data-a="end">Закончить запуск</button>` : `<button class="lk" data-a="swap" ${b.swaps && w.pick && b.draw.length ? '' : 'disabled'}>${b.swaps ? `Заменить деталь, ещё ${b.swaps}` : 'Замен нет'}</button><button class="go" data-a="launch">Запустить, ещё ${b.launches}</button>`;
 }
 const STAGE = (extra = '') => `<section class="stage"><canvas aria-label="Верстак"></canvas><p class="say" aria-live="polite"></p><div class="gauge"></div>${extra}</section><section class="ctl"><p class="info" aria-live="polite"></p><div class="btns"></div></section><section class="tray" id="hand"></section>`;
 
@@ -160,7 +160,7 @@ function battle() {
   const w = { list: b.bench, W: b.cols, H: b.rows, contract: c, n: run.n, plans: run.plans, hand: () => b.hand, use: card => { b.hand.splice(b.hand.findIndex(x => x.id === card.id), 1); }, give: cards => b.hand.push(...cards), changed: () => { save(); controls(w); },
     hint() {
       if (w.after) return w.after; if (run.n > 1) return ''; const wheels = blueprint(b.bench).spins.filter(s => s.rotors.some(r => r.key === 'koleso'));
-      if (run.n === 1) return b.launches === 3 ? '<b>Подсказка.</b> Не хватает сил? Маленькая шестерня на приводе и большая через клетку от неё: втрое медленнее, втрое сильнее.' : '';
+      if (run.n === 1) return b.launches === 3 ? '<b>Подсказка.</b> Колёс не хватает? Надень на приводы ноги, одну вверх, другую вниз. За машину без колёс дают ещё 200 очков.' : '';
       return wheels.some(s => PARTS[s.host.key].torque) ? '<b>Готово.</b> Хомяк крутит колесо, второе катится само. Запускай.' : '<b>Машина почти готова.</b> Перетащи колесо на хомяка слева: он будет крутить его ось.';
     },
     async done(r) {
@@ -193,7 +193,7 @@ function sheet(what) {
 // ——— итоги ———
 function win() {
   const rows = E.reward(run), b = run.battle;
-  show(`<main class="screen end">${svg(FACES[run.contract.foe], 'beat')}<h2>Сработало</h2><p style="font-size:18px">${num(b.top)} против ${num(b.target)}. ${FOES[run.contract.foe].name} разводит руками.</p>
+  show(`<main class="screen end">${svg(FACES[run.contract.foe], 'beat')}<h2>Сработало</h2><p style="font-size:18px">${num(b.top)} против ${num(b.target)}. ${FOES[run.contract.foe].name} разводит руками.</p>${run.last3 ? `<p class="soft">${run.last3.map(x => `${x[0]}: ${x[1]}`).join('. ')}.</p>` : ''}
     <div class="bill">${rows.map(r => `<div><span>${r[0]}</span><span>${cash(r[1])}</span></div>`).join('')}<div class="all"><span>Всего</span><span>${cash(rows.reduce((s, r) => s + r[1], 0))}</span></div></div>
     <div class="acts"><button class="go" data-a="collect">Забрать</button></div></main>`);
   $('.beat').style.width = '96px';
@@ -239,6 +239,7 @@ const ACT = {
   turn: floor(w => { B.turn(w.list, w.sel, w.W, w.H); S.click(); const s = w.sel; changed(w); w.sel = s; }), hold: floor(w => { w.sel.wait = !w.sel.wait; S.click(); changed(w); }), off: floor(w => remove(w, w.sel)),
   swap: floor(w => { const out = E.swap(run, w.pick); if (out) { w.fresh = out; S.click(); changed(w); } }),
   launch: floor(launch), end: floor(w => { if (w.sandbox) halt(w); else if (w.sim && !w.sim.done) { w.sim.finish(false); w.sim.over = true; } }),
+  fast: floor(w => { w.speed = w.speed > 1 ? 1 : 2.5; controls(w); }),
   pause: floor(w => { w.paused = !w.paused; controls(w); }), slow: floor(w => { w.speed = w.speed < 1 ? 1 : .25; controls(w); }),
   clear: floor(w => { w.list.splice(0, w.list.length, { id: 0, key: 'cargo', x: 3, y: 1, rot: 0 }); S.put(); changed(w); }), samples: () => sheet('samples'), setup: () => sheet('setup'),
   sample: floor((w, el) => { w.list.splice(0, w.list.length, ...build(SAMPLES[el.dataset.i])); w.list.forEach((p, i) => { if (p.id) p.id = 'b' + Date.now().toString(36) + i; }); $('.sheet').hidden = true; S.note(5); changed(w); tell(w, `<b>${SAMPLES[el.dataset.i].name}.</b> <span>${SAMPLES[el.dataset.i].text}</span>`); }),

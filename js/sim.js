@@ -1,12 +1,12 @@
 // Мир одного запуска: собирает детали в твёрдые тела на Planck.js (Box2D), считает силы, поломки и выполнение задания.
 // Ось y смотрит вниз. Единицы настоящие: метры, килограммы, секунды, ньютоны, джоули.
 import * as planck from './vendor/planck.mjs';
-import { PARTS, TASKS } from './data.js';
+import { PARTS, TASKS, ROUND } from './data.js';
 const { World, Vec2, Box, Circle, Polygon, Chain, RevoluteJoint, PrismaticJoint, GearJoint } = planck;
 const CAT = { me: [1, 2], foe: [8, 16] }; // каркас и вращающиеся части; ось проходит сквозь свой каркас
-export const STEP = 1 / 60, LIMIT = 20, FLOOR = 0;
+export const STEP = 1 / 60, LIMIT = 30, FLOOR = 0;
 const DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // вверх, вправо, вниз, влево
-const SIDE = { plecho: 3, lopasti: 1, lom: 1 }; // куда деталь смотрит без поворота; остальные вверх
+const SIDE = { plecho: 3, lopasti: 1, lom: 1, noga: 2 }; // куда деталь смотрит без поворота; остальные вверх
 export const dirOf = p => DIR[((SIDE[p.key] || 0) + (p.rot || 0)) % 4];
 export const rng = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -44,21 +44,25 @@ export function course(c, n) {
   const R = rng(c.seed || 1), kind = c.task.kind, flat = (a, b, y = 0) => [[a, y], [b, y]], hard = Math.min(n, 14);
   const o = { ground: [], walls: [], start: 0, x0: -6, x1: 30, floor: 9 };
   if (kind === 'deliver') {
-    const D = 13 + hard * .9, amp = .22 + hard * .03, f = [R() * 6, R() * 6]; o.goal = { x: 5 + D, y: 0 }; o.x1 = o.goal.x + 7; o.ground.push([-7, -5], [-6.9, 0], [6.5, 0]);
-    for (let x = 7; x <= o.x1; x += .5) { const k = clamp((x - 6.5) / 3) * clamp((o.x1 - x) / 3); o.ground.push([x, -k * amp * (Math.sin(x * .9 + f[0]) + .6 * Math.sin(x * 1.7 + f[1]) + .8)]); }
-    o.ground.push([o.x1 + .1, -5]); const g = o.ground.reduce((a, p) => Math.abs(p[0] - o.goal.x) < Math.abs(a[0] - o.goal.x) ? p : a); o.goal.y = g[1];
+    // дорога бывает четырёх видов: волны, ступеньки, ямы и одна большая горка
+    const D = 13 + hard * .6, k = .5 + hard * .035, G = o.ground, end = 5 + D, type = n < 1 ? 0 : Math.floor(R() * 4); o.x1 = end + 7; G.push([-7, -5], [-6.9, 0], [6.5, 0]);
+    if (type === 0) { const w = 6.5 + R() * 2, f = R() * 6; for (let x = 7; x <= o.x1; x += .5) G.push([x, -clamp((x - 6.5) / 3) * clamp((o.x1 - x) / 3) * k * .6 * (1 + Math.sin(x * 2 * Math.PI / w + f))]); }
+    if (type === 1) { let y = 0; const N = Math.floor((end - 8) / 2.2), up = Math.ceil(N / 2); for (let i = 0; i < N; i++) { const x = 8 + i * 2.2; G.push([x, -y]); y += (i < up ? 1 : -1) * k * .26; if (i === N - 1 || y < 0) y = 0; G.push([x + .04, -y]); } }
+    if (type === 2) for (let x = 8; x < end - 3.5; x += 3.8 + R()) { const d = k * (.3 + R() * .3); G.push([x, 0], [x + 1, d], [x + 1.7, d], [x + 2.7, 0]); }
+    if (type === 3) { const h = 1.2 + k * 1.4, l = h * 3.4, m = (6.5 + end) / 2; G.push([m - Math.min(l, m - 7), 0], [m - .6, -h], [m + .6, -h], [m + Math.min(l, end - 1 - m), 0]); }
+    if (G.at(-1)[0] < o.x1 - .01) G.push([o.x1, 0]); G.push([o.x1 + .1, -5]); const at = x => { for (let i = 1; i < G.length; i++) if (G[i][0] >= x) { const a = G[i - 1], b = G[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return 0; }; o.goal = { x: end, y: at(end) };
   } else if (kind === 'throw') {
-    const G = 4 + hard * .28; o.gap = [6.2, 6.2 + G]; o.x1 = 6.2 + G + 14; o.ground.push([-7, -5], [-6.9, 0], [6.2, 0], [6.25, 7], [6.15 + G, 7], [6.2 + G, .6], [o.x1, .6], [o.x1 + .1, -5]); o.goal = { x: 6.2 + G + .6, y: .6 };
+    const G = 3.6 + hard * .2; o.gap = [6.2, 6.2 + G]; o.x1 = 6.2 + G + 14; o.ground.push([-7, -5], [-6.9, 0], [6.2, 0], [6.25, 7], [6.15 + G, 7], [6.2 + G, .6], [o.x1, .6], [o.x1 + .1, -5]); o.goal = { x: 6.2 + G + .6, y: .6 };
   } else if (kind === 'lower') {
     const T = 3.6 + hard * .28; o.high = T; o.x1 = 22; o.ground.push([-7, -T - 5], [-6.9, -T], [6, -T], [6.05, 0], [o.x1, 0], [o.x1 + .1, -5]); o.start = -T; o.goal = { x: 8, y: 0 };
   } else if (kind === 'fight') { o.x0 = -4; o.x1 = 17; o.ground.push([-3.95, 7], [-4, 0], [15, 0], [15.05, 7]); }
   else {
-    o.ground.push([-7, -5], [-6.9, 0]); const H = 1.5 + hard * .05;
+    o.ground.push([-7, -5], [-6.9, 0]); const H = 1.3 + hard * .04;
     if (kind === 'roof') { o.roof = { x: 9, h: H }; o.x1 = 18; o.ground.push([9, 0], [9.03, -H], [o.x1, -H], [o.x1 + .1, -H - 5]); o.goal = { x: 9.6, y: -H }; }
     else { o.x1 = kind === 'moon' ? 14 : 20; if (kind === 'moon') o.x0 = -9; o.ground.push([o.x1, 0], [o.x1 + .1, -5]); }
     if (kind === 'put') { const h = 1 + hard * .02; o.bin = { x: 9, w: 2.6, h }; o.walls.push([9, -h / 2, .12, h], [11.6, -h / 2, .12, h]); o.goal = { x: 10.3, y: 0 }; }
     if (kind === 'flip') o.cabinet = { x: 9.5, w: 1, h: 2.3 + hard * .04, m: 9 + hard * 1.1 };
-    if (kind === 'saw') o.pole = { x: 9.5, w: .34, h: [3.4, 3.4, 5.4][Math.floor(R() * 3)] };
+    if (kind === 'saw') o.pole = { x: 9.5, w: .34, h: (n < 6 ? [1.5, 3.4] : [1.5, 3.4, 5.4])[Math.floor(R() * (n < 6 ? 2 : 3))] };
   }
   if (kind === 'free') { o.ground.length = 0; o.x0 = -14; o.x1 = 72; o.ground.push([-14.1, -6], [-14, 0], [13, 0], [17, -.9], [19, -.9], [23, 0], [28, 0], [30, -.4], [32, 0], [34, -.4], [36, 0], [42, 0], [54, -2], [72, -2], [72.1, -9]); }
   if (c.cond === 'bumpy') { const g = []; o.ground.forEach((p, i) => { const q = o.ground[i + 1]; g.push(p); if (q && q[0] - p[0] > .9) for (let x = p[0] + .8; x < q[0] - .5; x += .8) if (x > 6 || x < -1) g.push([x, p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0]) - R() * .2]); }); o.ground = g; }
@@ -70,7 +74,7 @@ export class Sim {
     this.sandbox = sandbox;
     this.c = c; this.kind = c.task.kind; this.n = n; this.plan = k => plans.includes(k); this.t = 0; this.best = 0; this.hit = 0; this.events = []; this.sparks = []; this.done = null; this.held = 0; this.still = 0; this.top = 0;
     this.air = c.cond !== 'moon'; this.g = 10 * (c.cond === 'moon' ? 1 / 6 : c.cond === 'heavy' ? 1.5 : 1);
-    this.mu = c.weather === 'ice' ? .07 : c.weather === 'rain' ? .4 : .85;
+    this.mu = c.weather === 'ice' ? .17 : c.weather === 'rain' ? .5 : .85;
     this.world = new World({ gravity: Vec2(0, this.g) }); this.map = course(c, n);
     this.earth = this.world.createBody(); this.earth.createFixture({ shape: new Chain(this.map.ground.map(p => Vec2(p[0], p[1]))), friction: this.mu, filterCategoryBits: 32 });
     for (const [x, y, w, h] of this.map.walls) this.earth.createFixture({ shape: new Box(w / 2, h / 2, Vec2(x, y)), friction: .4, filterCategoryBits: 32 });
@@ -82,7 +86,7 @@ export class Sim {
     if (this.map.pole) { const k = this.map.pole; this.pole = { b: this.world.createBody({ position: Vec2(k.x, 0) }), t: 0 }; this.pole.b.createFixture({ shape: new Box(k.w / 2, k.h / 2, Vec2(0, -k.h / 2)), friction: .3, userData: { pole: true }, filterCategoryBits: 32 }); }
     if (this.kind === 'free') for (let y = 0; y < 4; y++) for (let x = 0; x < 3; x++) this.prop(62 + x * .95 + (y % 2) * .1, -2.45 - y * .9, .9, .9, 1.2, 'box');
     this.world.on('post-solve', (ct, imp) => this.impact(ct, imp));
-    this.regroup(); this.x0 = this.pos(this.cargo).x;
+    this.regroup(); this.x0 = this.pos(this.cargo).x; this.wa0 = this.cargo.wa; this.spin = this.fly = this.air0 = 0; this.round = this.parts.some(p => p.side === 'me' && ROUND.includes(p.key));
   }
   prop(x, y, w, h, m, kind) { const b = this.world.createBody({ type: 'dynamic', position: Vec2(x, y) }); b.createFixture({ shape: new Box(w / 2, h / 2), density: m / (w * h), friction: .6, userData: { kind }, filterCategoryBits: 32 }); const p = { b, w, h, m, kind }; this.props.push(p); return p; }
   spawn(list, ox, oy, side, flip = false) {
@@ -110,6 +114,8 @@ export class Sim {
     const cat = CAT[p.side], rotor = p.d.rotor, o = { friction: this.mu * .8, restitution: .05, userData: p, filterCategoryBits: cat[rotor ? 1 : 0], filterMaskBits: 0xffff & ~(rotor ? cat[0] | cat[1] : cat[1]) }, r = .42, a = p.la + p.rot * Math.PI / 2, disc = (R, mu = this.mu * .8) => ({ ...o, shape: new Circle(Vec2(p.lx, p.ly), R), friction: mu, area: Math.PI * R * R });
     if (p.d.arm) { const d = dirOf(p); return [{ ...o, shape: new Box(1, .06, this.spot(p, d[0], d[1]), p.la + (d[0] ? 0 : Math.PI / 2)), area: .24 }]; }
     if (p.d.rack) { const d = dirOf(p); return [{ ...o, shape: new Box(1.45, .2, this.spot(p, d[0], d[1]), p.la + (d[0] ? 0 : Math.PI / 2)), area: 2.9 * .4 }]; }
+    if (p.d.leg) { const d = dirOf(p); return [{ ...o, shape: new Box(.33, .06, this.spot(p, d[0] * .33, d[1] * .33), p.la + (d[0] ? 0 : Math.PI / 2)), area: .08 }, { ...o, shape: new Circle(this.spot(p, d[0] * .62, d[1] * .62), .13), friction: this.mu * 1.5, area: .053 }].map((f, _, l) => ({ ...f, area: l[0].area + l[1].area })); }
+    if (p.d.square) return [{ ...o, shape: new Box(.45, .45, Vec2(p.lx, p.ly), p.la), friction: this.mu * 1.25, area: .81 }];
     if (p.key.startsWith('koleso')) return [disc(p.d.R, this.mu * 1.25)]; if (rotor) return [disc(p.d.R)]; if (p.key === 'shar' || p.key === 'navoz') return [disc(.45)];
     if (p.key === 'lyzhi') return [{ ...o, shape: new Polygon([[-.7, .35], [-.5, .6], [.5, .6], [.7, .35], [.42, -.3], [-.42, -.3]].map(v => this.spot(p, v[0], v[1]))), friction: .03, area: .95 }];
     if (p.key === 'lom') return [{ ...o, shape: new Polygon([[-.45, -.13], [.45, -.13], [.95, 0], [.45, .13], [-.45, .13]].map(v => { const c = Math.cos(p.rot * Math.PI / 2), q = Math.sin(p.rot * Math.PI / 2); return this.spot(p, v[0] * c - v[1] * q, v[0] * q + v[1] * c); })), area: .3 }];
@@ -209,7 +215,7 @@ export class Sim {
     const g = this.cargo, arm = [...g.links].find(q => q.d.arm); if (arm && this.t > .15) { const v = g.body.getLinearVelocityFromWorldPoint(Vec2(g.wx, g.wy)); if (v.x > 3 && v.y < 0 && -v.y < v.x * 1.15) { g.fired = true; this.cut(g); } }
     if (!this.stuck && this.t > 1) for (const s of this.slides) if (s.j && s.g.host.run && Math.abs(s.g.w || 0) < .1 && Math.abs(s.j.getJointTranslation()) < .5) { this.stuck = true; this.events.push('Рейка не идёт. Попробуй задний ход или сцепи шестерню с другим концом рейки.'); }
     if (this.dirty) this.regroup(); this.sparks = this.sparks.filter(s => this.t - s.t < .35);
-    this.parts.forEach(p => this.pose(p)); this.judge();
+    this.parts.forEach(p => this.pose(p)); if (!this.done) this.trick(); this.judge();
   }
   // ——— насколько выполнено задание: 0…1 ———
   progress() {
@@ -233,11 +239,19 @@ export class Sim {
     this.held = p >= 1 ? this.held + STEP : 0; const slow = this.parts.concat(this.props.map(q => ({ body: q.b }))).every(q => { const v = q.body.getLinearVelocity(); return Math.hypot(v.x, v.y) < .12; }); this.still = slow ? this.still + STEP : 0;
     if (this.held > (['moon', 'fight', 'flip', 'saw', 'deliver'].includes(this.kind) ? .05 : .5)) this.finish(true); else if (this.t > LIMIT || (fell && this.kind !== 'fight') || (fell && this.foe.wy < 2) || (this.still > (this.actives().some(a => a.key !== 'cargo' && !(a.d.torque && a.on)) ? 5 : 2.2) && this.t > 1.5)) this.finish(false);
   }
+  // шик: за необычные машины доплачивают
+  style() {
+    const r = [], moves = !['throw', 'moon'].includes(this.kind); if (moves && !this.round) r.push(['Без круглых колёс', 200]); if (this.spin > 6) r.push(['Сальто вместе с грузом', 150]); if (this.fly > 1) r.push([`Полёт ${this.fly.toFixed(1).replace('.', ',')} с`, 100]); return r;
+  }
+  trick() {
+    const g = this.cargo, me = new Set(this.parts.filter(p => p.side === 'me').map(p => p.body)); if (!g.links.size) { this.air0 = 0; return; } this.spin = Math.max(this.spin, Math.abs(g.wa - this.wa0));
+    let down = false; for (const b of me) for (let e = b.getContactList(); e && !down; e = e.next) if (e.contact.isTouching() && !me.has(e.other)) down = true; this.air0 = down ? 0 : this.air0 + STEP; if (this.t > .5) this.fly = Math.max(this.fly, this.air0);
+  }
   finish(ok) { this.done = this.result(ok); }
   result(ok) {
     const whole = this.own ? this.parts.filter(p => p.side === 'me' && p !== this.cargo && !p.torn && !p.belt).length : 0, frac = clamp((whole + this.gone) / (this.own || 1)), rows = [];
-    if (!ok) rows.push([`Выполнено на ${Math.round(this.best * 100)}%`, Math.round(700 * this.best)]);
-    else { rows.push(['Задание выполнено', 1000]); rows.push([`Скорость: ${this.t.toFixed(1).replace('.', ',')} с`, Math.round(300 * (1 - this.t / LIMIT) * (this.plan('gonka') ? 2 : 1))]); rows.push(['Машина цела', Math.round(200 * frac * (this.plan('gost') ? 2 : 1))]); if (this.kind === 'saw') rows.push(['Ровный распил', Math.round(150 * this.pole.q)]); if (this.plan('minimal') && this.dry <= 7) rows.push(['Меньше значит больше', 250]); }
+    if (!ok) rows.push([`Выполнено на ${Math.round(this.best * 100)}%`, Math.round(500 * this.best)]);
+    else { rows.push(['Задание выполнено', 800]); rows.push(...this.style()); rows.push([`Скорость: ${this.t.toFixed(1).replace('.', ',')} с`, Math.round(300 * (1 - this.t / LIMIT) * (this.plan('gonka') ? 2 : 1))]); rows.push(['Машина цела', Math.round(200 * frac * (this.plan('gost') ? 2 : 1))]); if (this.kind === 'saw') rows.push(['Ровный распил', Math.round(150 * this.pole.q)]); if (this.plan('minimal') && this.dry <= 7) rows.push(['Меньше значит больше', 250]); }
     if (this.plan('kinetika') && this.hit) rows.push([`Удар ${Math.round(this.hit)} Дж`, Math.min(250, Math.round(this.hit / 2))]);
     return { ok, rows, total: rows.reduce((s, r) => s + r[1], 0), best: this.best, t: this.t, hit: this.hit };
   }

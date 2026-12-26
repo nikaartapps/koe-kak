@@ -9,7 +9,7 @@ export const PARTS = {
   korobka:  { name: 'Ящик', m: 1.4, hp: 220, r: 1, host: 1, tags: ['wood'], text: 'Каркас покрепче и потяжелее. Тоже держит ось.' },
   kirpich:  { name: 'Кирпич', m: 6, hp: 700, r: 1, host: 1, tags: [], text: 'Просто масса: противовес, балласт или таран.' },
   rezinka:  { name: 'Резинка', m: .4, hp: 100, r: 1, host: 1, torque: 36, speed: 12, time: 5, tap: 1, tags: ['soft'], text: 'Привод: крутит свою ось сильно, но всего 5 секунд.' },
-  homyak:   { name: 'Хомяк', m: .7, hp: 110, r: 1, host: 1, torque: 13, speed: 10, tap: 1, tags: ['live'], text: 'Привод: крутит свою ось слабо, зато не устаёт.' },
+  homyak:   { name: 'Хомяк', m: .7, hp: 110, r: 1, host: 1, torque: 18, speed: 10, tap: 1, tags: ['live'], text: 'Привод: крутит свою ось слабо, зато не устаёт.' },
   pedali:   { name: 'Педали', m: 2, hp: 220, r: 2, host: 1, torque: 34, speed: 9, tap: 1, tags: ['metal'], text: 'Привод: крутит свою ось ровно и без остановки.' },
   motor:    { name: 'Мотор', m: 4.5, hp: 390, r: 3, host: 1, torque: 70, speed: 15, tap: 1, tags: ['el', 'loud', 'metal'], text: 'Привод от стиральной машины. Самый сильный и тяжёлый.' },
   koleso:   { name: 'Колесо', m: .9, hp: 250, r: 1, rotor: 1, R: .64, tags: ['metal'], text: 'Надевается на ось. На приводе едет само, на палке катится свободно.' },
@@ -20,6 +20,8 @@ export const PARTS = {
   val:      { name: 'Вал', m: .3, hp: 280, r: 1, rotor: 1, R: .16, shaft: 1, tags: ['metal'], text: 'Сажает на одну ось две детали. Например, шестерню вместе с колесом.' },
   plecho:   { name: 'Плечо', m: .8, hp: 220, r: 1, rotor: 1, R: .16, turn: 1, arm: 1, tags: ['wood'], text: 'Балка на оси. Держит деталь или груз через клетку. Раскрути, и груз сорвётся вперёд.' },
   reyka:    { name: 'Рейка', m: 1.2, hp: 280, r: 2, turn: 1, rack: 1, tags: ['metal'], text: 'Едет вдоль себя от маленькой шестерни рядом. Ходит, пока зубья достают до шестерни: сцепи её с верхним концом, и рейка поднимется на две клетки.' },
+  noga:     { name: 'Нога', m: .5, hp: 250, r: 1, rotor: 1, R: .75, turn: 1, leg: 1, tags: ['wood'], text: 'Палка с ботинком на оси. Отталкивается от земли и ковыляет, легко перешагивает ступеньки.' },
+  kvadrat:  { name: 'Квадратное колесо', m: 1.1, hp: 250, r: 1, rotor: 1, R: .64, square: 1, tags: ['wood'], text: 'Круглого не нашлось. Едет, но подпрыгивает на углах.' },
   mahovik:  { name: 'Маховик', m: 8, hp: 560, r: 2, rotor: 1, R: .8, tags: ['metal'], text: 'Восемь килограммов на оси. Копит энергию вращения и отдаёт её, когда привод кончился.' },
   disk:     { name: 'Пильный диск', m: 1.2, hp: 310, r: 2, rotor: 1, R: .74, tags: ['metal'], text: 'Надевается на ось. На быстром ходу режет дерево.' },
   lopasti:  { name: 'Лопасти', m: .7, hp: 130, r: 2, rotor: 1, R: .7, turn: 1, tags: ['wood'], text: 'Надеваются на ось. Чем быстрее крутятся, тем сильнее тянут по стрелке. Без воздуха бесполезны.' },
@@ -34,8 +36,10 @@ export const PARTS = {
   navoz:    { name: 'Навоз', m: 1.2, hp: 60, r: 1, tags: ['soft'], text: 'Топливо: все приводы машины сильнее на 40%.' },
   kot:      { name: 'Кот', m: 3, hp: 280, r: 3, tags: ['live'], text: 'Всегда приземляется на лапы и не даёт машине перевернуться.' },
 };
-export const STARTER = ['koleso', 'koleso', 'koleso', 'koleso', 'palka', 'palka', 'palka', 'palka', 'palka', 'korobka', 'korobka',
-  'rezinka', 'rezinka', 'homyak', 'shest', 'shest', 'shest2', 'remen', 'val', 'plecho', 'pruzhina', 'shar'];
+// на чём можно ехать: в первой руке всегда есть хотя бы две такие детали, но не обязательно колёса
+export const MOVERS = ['koleso', 'koleso2', 'kvadrat', 'noga', 'mahovik'], ROUND = ['koleso', 'koleso2'];
+export const STARTER = ['koleso', 'koleso', 'noga', 'noga', 'kvadrat', 'palka', 'palka', 'palka', 'palka', 'palka', 'korobka', 'korobka',
+  'rezinka', 'rezinka', 'homyak', 'homyak', 'shest', 'shest', 'shest2', 'remen', 'val', 'plecho', 'pruzhina', 'shar'];
 
 export const PLANS = {
   smazka:   { name: 'Смазка', text: 'Приводы мощнее на 40%.', price: 6 },
@@ -60,8 +64,8 @@ export const TASKS = {
   flip:    { goal: 'Опрокинь шкаф.', from: 1, names: ['Шкаф на ребро', 'Контейнер вверх дном', 'Спор с автоматом'], cargo: 2 },
   lower:   { goal: 'Спусти груз с крыши и не разбей.', from: 1, names: ['Яйцо с балкона', 'Кот на дереве', 'Пианино с пятого этажа'], cargo: 3 },
   put:     { goal: 'Уложи груз в контейнер.', from: 2, names: ['Чемодан в отпуск', 'Слон в холодильник', 'Матрёшка'], cargo: 2.5 },
-  roof:    { goal: 'Затащи груз на крышу.', from: 3, names: ['Груз на крышу', 'Антенна соседа', 'Лифт не работает'], cargo: 2.5 },
-  throw:   { goal: 'Перебрось груз через овраг.', from: 2, names: ['Почта через пролив', 'Передача на тот берег', 'Первый блин'], cargo: 2 },
+  roof:    { goal: 'Затащи груз на крышу.', from: 3, names: ['Груз на крышу', 'Антенна соседа', 'Лифт не работает'], cargo: 2.5, needs: ['shar', 'lopasti', 'raketa', 'pruzhina', 'reyka'] },
+  throw:   { goal: 'Перебрось груз через овраг.', from: 2, names: ['Почта через пролив', 'Передача на тот берег', 'Первый блин'], cargo: 2, needs: ['plecho', 'pruzhina', 'raketa'] },
   saw:     { goal: 'Распили столб на две равные части.', from: 3, names: ['Арбуз на двоих', 'Табуретка из столба', 'Мост до обеда'], cargo: 2, needs: ['disk'] },
   fight:   { goal: 'Столкни соперника с площадки и не упади сам.', from: 2, names: ['Бой с белкой', 'Бой с голубями', 'Бой с экскаватором'], cargo: 3 },
   free:    { goal: 'Просто пробуй.', from: 999, names: ['Пустырь'], cargo: 3 },
@@ -75,7 +79,7 @@ export const WEATHER = {
   tornado: { name: 'Торнадо', text: 'Ходит туда-сюда по трассе и подбрасывает всё, что лёгкое.' },
   fog:     { name: 'Туман', text: 'Видно только на пару метров вокруг машины.' },
   rain:    { name: 'Ливень', text: 'Скользко, а ракеты и петарды отсырели.' },
-  ice:     { name: 'Гололёд', text: 'Трения почти нет.' },
+  ice:     { name: 'Гололёд', text: 'Очень скользко. Разгоняйся плавно или толкайся чем-то кроме колёс.' },
   heat:    { name: 'Жара', text: 'Шарики тянут в полтора раза сильнее, хомяк и кот спят.' },
 };
 export const CONDS = {
@@ -88,6 +92,7 @@ export const CONDS = {
   cramped: { name: 'Тесный верстак', text: 'Место для сборки на один ряд ниже.' },
   bumpy:   { name: 'Дорогу не чинили', text: 'Вся трасса в кочках.' },
   weak:    { name: 'На соплях', text: 'Крепления вдвое слабее.' },
+  stolen:  { name: 'Колёса украли', text: 'Круглых колёс нет. Взамен дали две ноги и квадратное колесо. Награда +5.', pay: 5 },
   hurry:   { name: 'Нужно вчера', text: 'На один запуск меньше. Награда +5.', pay: 5 },
 };
 export const FOES = {

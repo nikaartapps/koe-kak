@@ -1,13 +1,13 @@
 // Правила забега: контракты, колода, свалка, бой. Без интерфейса и без физики.
-import { PARTS, STARTER, PLANS, MAX_PLANS, TASKS, WEATHER, CONDS, FOES, NORMAL_FOES, LEVELS } from './data.js';
+import { PARTS, STARTER, PLANS, MAX_PLANS, TASKS, WEATHER, CONDS, FOES, NORMAL_FOES, LEVELS, MOVERS, ROUND } from './data.js';
 export const rnd = n => Math.floor(Math.random() * n);
 export const pick = a => a[rnd(a.length)];
 export const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 export const PER_LEVEL = 3, LAST = LEVELS.length * PER_LEVEL;
-const TARGETS = [450, 500, 520, 550, 600, 650, 800, 950, 1050, 1100, 1200, 1250];
+const TARGETS = [400, 400, 400, 450, 500, 600, 800, 900, 950, 1000, 1050, 1100];
 export const levelOf = n => Math.min(Math.floor(n / PER_LEVEL), LEVELS.length - 1);
 export const isBoss = n => n % PER_LEVEL === PER_LEVEL - 1;
-export const target = run => (run.n < LAST ? TARGETS[run.n] : Math.min(1450, TARGETS[LAST - 1] + (run.n - LAST + 1) * 20)) + (FOES[run.contract.foe].add || 0);
+export const target = run => (run.n < LAST ? TARGETS[run.n] : Math.min(1350, TARGETS[LAST - 1] + (run.n - LAST + 1) * 20)) + (FOES[run.contract.foe].add || 0);
 
 export function newRun() {
   const run = { v: 2, n: 0, money: 4, uid: 0, deck: [], plans: [], best: 0, hit: 0, removed: 0, screen: 'contract' };
@@ -54,12 +54,15 @@ export function startBattle(run) {
   const { cond, foe, task } = run.contract, has = k => run.plans.includes(k);
   const b = { draw: shuffle(run.deck.map(c => ({ ...c }))), hand: [], bench: [], top: 0, target: target(run), cols: 5 + has('polka'), rows: cond === 'cramped' ? 3 : 4, launches: 3 + has('dubl') - (cond === 'hurry'), swaps: foe === 'prorab' ? 0 : 3 };
   run.battle = b; b.bench.push({ id: 0, key: 'cargo', x: 2, y: 1, rot: 0 });
-  // в первой руке всегда есть на чём и чем ехать, и то, без чего задание не сделать
-  const want = ['koleso', 'koleso', ...(TASKS[task.kind].needs || [])]; for (const k of want) { const i = b.draw.findIndex(c => c.key === k); if (i >= 0) b.hand.push(...b.draw.splice(i, 1)); }
-  for (const f of [c => PARTS[c.key].torque, c => ['palka', 'korobka'].includes(c.key)]) { const i = b.draw.findIndex(f); if (i >= 0) b.hand.push(...b.draw.splice(i, 1)); }
+  if (cond === 'stolen') { b.draw = b.draw.filter(c => !ROUND.includes(c.key)); ['noga', 'noga', 'kvadrat'].forEach((key, i) => b.draw.splice(rnd(b.draw.length + 1), 0, { id: 'x' + i, key, lvl: 0 })); }
+  // в первой руке всегда есть на чём ехать (не обязательно колёса), чем крутить, из чего строить и то, без чего задание не сделать
+  const grab = f => { const i = b.draw.findIndex(f); if (i >= 0) b.hand.push(...b.draw.splice(i, 1)); }, mover = c => MOVERS.includes(c.key), first = b.draw.find(mover)?.key;
+  grab(mover); grab(c => c.key === first) ; if (b.hand.length < 2) grab(mover); [...new Set(TASKS[task.kind].needs || [])].slice(0, 3).forEach(k => grab(c => c.key === k));
+  for (const f of [c => PARTS[c.key].torque, c => PARTS[c.key].torque, c => ['palka', 'korobka'].includes(c.key), c => ['palka', 'korobka'].includes(c.key)]) grab(f);
   deal(run, 10 + 2 * has('karman') - b.hand.length);
   if (run.n === 0) { // первая машина почти готова: остаётся надеть колесо на привод
     b.bench[0].x = 2; let all = [...b.hand, ...b.draw]; for (const [k, x, y] of [['homyak', 1, 0], ['palka', 2, 0], ['palka', 3, 0], ['koleso', 3, 0]]) { const c = all.find(c => c.key === k); all = all.filter(q => q !== c); b.hand = b.hand.filter(q => q !== c); b.draw = b.draw.filter(q => q !== c); b.bench.push({ ...c, x, y, rot: 0 }); }
+    if (!b.hand.some(c => c.key === 'koleso')) { const i = b.draw.findIndex(c => c.key === 'koleso'); b.hand.unshift(...b.draw.splice(i, 1)); }
     deal(run, 8 - b.hand.length); }
   return b;
 }
