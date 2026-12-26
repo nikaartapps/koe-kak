@@ -38,4 +38,4 @@ export function place(L, part, x, y, W, H, end = 1) {
 }
 export function turn(L, p, W, H) { const old = p.rot || 0; for (let i = 1; i < 5; i++) { p.rot = (old + i) % 4; if (isRotor(p) || (inside(p, W, H) && cellsOf(p).every(c => { const f = L.find(q => q !== p && isFrame(q) && cellsOf(q).some(k => k[0] === c[0] && k[1] === c[1])); return !f; }))) return; } p.rot = old; }
 // снимает деталь и всё, что на ней держалось; возвращает снятое
-export function take(L, p) { const out = [p, ...(isFrame(p) ? riders(L, p) : [])]; if (p.key === 'val') { const r = rotorsAt(L, p.x, p.y, p); out.push(...r.slice(1)); } out.forEach(q => L.splice(L.indexOf(q), 1)); return out.map(({ x, y, x2, y2, rot, wait, ...c }) => c); }
+export function take(L, p) { const out = [p, ...(isFrame(p) ? riders(L, p) : [])]; if (p.key === 'val') { const r = rotorsAt(L, p.x, p.y, p); out.push(...r.slice(1)); } out.forEach(q => L.splice(L.indexOf(q), 1)); return out.map(({ x, y, x2, y2, rot, wait, rev, ...c }) => c); }

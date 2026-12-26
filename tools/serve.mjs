@@ -1,0 +1,3 @@
+// Локальный сервер: node tools/serve.mjs, затем http://localhost:8137
+import http from 'node:http'; import { readFile } from 'node:fs/promises'; const T = { html: 'text/html', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript' };
+http.createServer(async (q, r) => { let p = new URL(q.url, 'http://x').pathname; if (p === '/') p = '/index.html'; try { const b = await readFile(new URL('..' + p, import.meta.url)); r.writeHead(200, { 'content-type': T[p.split('.').pop()] || 'text/plain' }); r.end(b); } catch { console.log('404', p); r.writeHead(404); r.end(); } }).listen(8137, '127.0.0.1');

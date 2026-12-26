@@ -106,7 +106,7 @@ function workshop(w) {
   start(dt => {
     if (w.sim) {
       const s = w.sim; if (!w.paused) { acc += dt * w.speed; while (acc >= STEP) { s.step(); acc -= STEP; sounds(w, s); if (s.over) break; } } w.view.world(s, {}); gauges(w, s);
-      const key = s.actives().map(p => p.id + (p.d.torque ? p.on : '')).join(); if (key !== shown) { shown = key; triggers(w, s); } if (s.over) { shown = ''; const r = s.done; halt(w); w.done(r); } return;
+      const key = s.actives().map(p => p.id + (p.d.torque ? p.on * p.dir : '')).join(); if (key !== shown) { shown = key; triggers(w, s); } if (s.over) { shown = ''; const r = s.done; halt(w); w.done(r); } return;
     }
     shown = ''; acc = 0; if (w.dirty > 0) { w.dirty--; w.view.bench(w.list, w.W, w.H, w.map(), w.contract.task.kind, { snap, cell: w.over || (w.sel ? spotOf(w.sel) : null), drag: w.drag, cargo: TASKS[w.contract.task.kind].cargo * (w.contract.cond === 'double' ? 2 : 1), fog: w.contract.weather === 'fog' }); snap = false; }
   });
@@ -123,12 +123,13 @@ function tray(w) {
 }
 function triggers(w, s) { // во время запуска лоток превращается в пульт
   const t = $('#hand'); t.className = 'tray fire'; const list = s.actives().sort((a, b) => (a.key === 'cargo') - (b.key === 'cargo') || !!a.d.torque - !!b.d.torque);
-  t.innerHTML = list.map(p => `<button class="part ${p.d.torque ? p.on ? 'on' : 'off' : 'on'}" data-a="fire" data-id="${p.id}">${ic(p.key)}<span class="nm">${p.key === 'cargo' ? 'Отпустить груз' : p.d.torque ? `${PARTS[p.key].name}: ${p.on ? 'стоп' : 'пуск'}` : PARTS[p.key].name}</span></button>`).join(''); paint(t);
+  const seg = (p, d, name, path) => `<button data-a="drive" data-id="${p.id}" data-d="${d}" aria-label="${PARTS[p.key].name}: ${name}" aria-pressed="${(p.on ? p.dir : 0) === d}"><svg viewBox="0 0 16 16"><path d="${path}"/></svg></button>`;
+  t.innerHTML = list.map(p => p.d.torque ? `<div class="part motor"><span class="who">${ic(p.key)}<span class="nm">${PARTS[p.key].name}</span></span><span class="seg">${seg(p, -1, 'назад', 'M10 3L5 8l5 5')}${seg(p, 0, 'стоп', 'M4 4h8v8H4z')}${seg(p, 1, 'вперёд', 'M6 3l5 5-5 5')}</span></div>` : `<button class="part on" data-a="fire" data-id="${p.id}">${ic(p.key)}<span class="nm">${p.key === 'cargo' ? 'Отпустить груз' : PARTS[p.key].name}</span></button>`).join(''); paint(t);
 }
 const empty = w => { const p = idle(w.list)[0]; return p ? `<b>${PARTS[p.key].name}: на оси пусто, крутить нечего.</b> Перетащи колесо прямо на эту деталь или протяни от неё ремень к колесу.` : ''; };
 function tell(w, html) {
   const p = w.sel, d = p && PARTS[p.key]; let h = html;
-  if (!h && p) h = p.key === 'cargo' ? '<b>Груз.</b> Его нужно доставить. Он тоже скрепляется с соседями.' : `${empty(w) || tellPart(p)} <span class="does">${d.turn ? '<button class="lk" data-a="turn">Повернуть</button>' : ''}${d.torque ? `<button class="lk" data-a="hold">${p.wait ? 'Включать сразу' : 'Включать вручную'}</button>` : ''}<button class="lk" data-a="off">Убрать</button></span>`;
+  if (!h && p) h = p.key === 'cargo' ? '<b>Груз.</b> Его нужно доставить. Он тоже скрепляется с соседями.' : `${empty(w) || tellPart(p)} <span class="does">${d.turn ? '<button class="lk" data-a="turn">Повернуть</button>' : ''}${d.torque ? `<button class="lk" data-a="rev">${p.rev ? 'Крутить вперёд' : 'Крутить назад'}</button><button class="lk" data-a="hold">${p.wait ? 'Включать сразу' : 'Включать вручную'}</button>` : ''}<button class="lk" data-a="off">Убрать</button></span>`;
   $('.info').innerHTML = h || (w.list.length > 1 && !w.after && run?.n !== 0 && empty(w)) || w.hint?.() || '<span>Перетащи деталь на верстак. Нажми на неё, чтобы узнать больше.</span>';
 }
 function changed(w) { w.pick = null; w.dirty = 60; if (w.sel && !w.list.includes(w.sel)) w.sel = null; w.changed(); tray(w); tell(w); }
@@ -141,7 +142,7 @@ const at = (w, cx, cy) => { const [x, y] = w.view.toWorld(cx, cy); return [Math.
 const stackAt = (w, x, y) => [...w.list.filter(p => isRotor(p) && p.x === x && p.y === y).reverse(), ...w.list.filter(p => isBelt(p) && ((p.x === x && p.y === y) || (p.x2 === x && p.y2 === y))), ...[B.frameAt(w.list, x, y)].filter(Boolean)];
 function launch(w) {
   if (w.sim) return; if (w.list.length < 2) { S.jam(); return tell(w, '<b>К грузу ещё ничего не прикреплено.</b>'); }
-  const ok = attached(w.list); w.sel = w.pick = w.over = null; w.said = ''; w.sim = new Sim({ parts: w.list.filter(p => ok.has(p)), contract: w.contract, n: w.n, plans: w.plans, sandbox: w.sandbox }); w.paused = false; $('.battle').classList.add('running'); $('.say').textContent = ''; S.note(4); controls(w); tell(w, empty(w) || '<span>Кнопками внизу можно включать и выключать детали на ходу.</span>');
+  const ok = attached(w.list); w.sel = w.pick = w.over = null; w.said = ''; w.sim = new Sim({ parts: w.list.filter(p => ok.has(p)), contract: w.contract, n: w.n, plans: w.plans, sandbox: w.sandbox }); w.paused = false; $('.battle').classList.add('running'); $('.say').textContent = ''; S.note(4); controls(w); tell(w, empty(w) || '<span>Приводами можно управлять на ходу: назад, стоп, вперёд.</span>');
 }
 function halt(w) { w.sim = null; $('.battle').classList.remove('running'); w.view.cam = null; w.dirty = 60; w.view.look(w.W / 2, w.map().start - w.H / 2, w.view.w / (w.W + 1)); controls(w); tray(w); tell(w); if ($('.got')) $('.got').style.width = '0'; }
 function controls(w) {
@@ -234,6 +235,7 @@ const ACT = {
   tell: floor((w, el) => { w.sel = null; w.dirty = 60; tell(w, `<b>${el.dataset.n}.</b> <span>${el.dataset.t}</span>`); }),
   pick: floor((w, el) => { const c = w.hand().find(x => String(x.id) === el.dataset.id); w.sel = null; w.pick = w.pick === c.id ? null : c.id; w.dirty = 60; tray(w); controls(w); tell(w, w.pick ? tellPart(c) + ' <b>Нажми на клетку, чтобы поставить.</b>' : ''); }),
   fire: floor((w, el) => { const p = w.sim?.parts.find(q => q.side === 'me' && String(q.id) === el.dataset.id && !q.belt); if (p && w.sim.trigger(p)) S.fire(p.key); }),
+  drive: floor((w, el) => { if (w.sim?.drive(w.sim.parts.find(q => q.side === 'me' && String(q.id) === el.dataset.id && !q.belt), +el.dataset.d)) S.click(); }), rev: floor(w => { w.sel.rev = !w.sel.rev; S.click(); changed(w); }),
   turn: floor(w => { B.turn(w.list, w.sel, w.W, w.H); S.click(); const s = w.sel; changed(w); w.sel = s; }), hold: floor(w => { w.sel.wait = !w.sel.wait; S.click(); changed(w); }), off: floor(w => remove(w, w.sel)),
   swap: floor(w => { const out = E.swap(run, w.pick); if (out) { w.fresh = out; S.click(); changed(w); } }),
   launch: floor(launch), end: floor(w => { if (w.sandbox) halt(w); else if (w.sim && !w.sim.done) { w.sim.finish(false); w.sim.over = true; } }),
@@ -266,7 +268,7 @@ app.addEventListener('pointerdown', e => {
 });
 addEventListener('keydown', e => {
   const w = shopFloor; if (!w || e.metaKey || e.ctrlKey || e.target.closest('button') && e.key === 'Enter') return;
-  if (/^[1-9]$/.test(e.key) && w.sim) $$('#hand .part')[e.key - 1]?.click(); if (e.key === 'Enter') w.sim ? ACT.end() : launch(w); if (e.key === 'r' && w.sel && PARTS[w.sel.key]?.turn && !w.sim) ACT.turn(); if (e.key === 'Backspace' && !w.sim) remove(w, w.sel);
+  if (/^[1-9]$/.test(e.key) && w.sim) { const p = $$('#hand .part')[e.key - 1]; ($('.seg [data-d="0"][aria-pressed=false]', p || app) && p?.classList.contains('motor') ? $('[data-d="0"]', p) : p?.classList.contains('motor') ? $('[data-d="1"]', p) : p)?.click(); } if (e.key === 'Enter') w.sim ? ACT.end() : launch(w); if (e.key === 'r' && w.sel && PARTS[w.sel.key]?.turn && !w.sim) ACT.turn(); if (e.key === 'Backspace' && !w.sim) remove(w, w.sel);
 });
 if (document.fonts) document.fonts.ready.then(() => shopFloor && (shopFloor.dirty = 60));
 location.hash === '#box' ? sandbox() : title();

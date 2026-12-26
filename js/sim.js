@@ -60,7 +60,7 @@ export function course(c, n) {
     if (kind === 'flip') o.cabinet = { x: 9.5, w: 1, h: 2.3 + hard * .04, m: 9 + hard * 1.1 };
     if (kind === 'saw') o.pole = { x: 9.5, w: .34, h: [3.4, 3.4, 5.4][Math.floor(R() * 3)] };
   }
-  if (kind === 'free') { o.ground.length = 0; o.x0 = -14; o.x1 = 64; o.ground.push([-14.1, -6], [-14, 0], [13, 0], [17, -1.3], [17.05, 0], [25, 0], [28, -.9], [31, -.9], [34, 0], [47, 0], [54, -2.6], [64, -2.6], [64.1, -9]); }
+  if (kind === 'free') { o.ground.length = 0; o.x0 = -14; o.x1 = 72; o.ground.push([-14.1, -6], [-14, 0], [13, 0], [17, -.9], [19, -.9], [23, 0], [28, 0], [30, -.4], [32, 0], [34, -.4], [36, 0], [42, 0], [54, -2], [72, -2], [72.1, -9]); }
   if (c.cond === 'bumpy') { const g = []; o.ground.forEach((p, i) => { const q = o.ground[i + 1]; g.push(p); if (q && q[0] - p[0] > .9) for (let x = p[0] + .8; x < q[0] - .5; x += .8) if (x > 6 || x < -1) g.push([x, p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0]) - R() * .2]); }); o.ground = g; }
   return o;
 }
@@ -80,7 +80,7 @@ export class Sim {
     if (this.kind === 'fight') this.spawnFoe();
     if (this.map.cabinet) { const k = this.map.cabinet; this.cabinet = this.prop(k.x, -k.h / 2, k.w, k.h, k.m, 'cabinet'); }
     if (this.map.pole) { const k = this.map.pole; this.pole = { b: this.world.createBody({ position: Vec2(k.x, 0) }), t: 0 }; this.pole.b.createFixture({ shape: new Box(k.w / 2, k.h / 2, Vec2(0, -k.h / 2)), friction: .3, userData: { pole: true }, filterCategoryBits: 32 }); }
-    if (this.kind === 'free') for (let y = 0; y < 4; y++) for (let x = 0; x < 3; x++) this.prop(42 + x * .95 + (y % 2) * .1, -.45 - y * .9, .9, .9, 1.2, 'box');
+    if (this.kind === 'free') for (let y = 0; y < 4; y++) for (let x = 0; x < 3; x++) this.prop(62 + x * .95 + (y % 2) * .1, -2.45 - y * .9, .9, .9, 1.2, 'box');
     this.world.on('post-solve', (ct, imp) => this.impact(ct, imp));
     this.regroup(); this.x0 = this.pos(this.cargo).x;
   }
@@ -89,14 +89,14 @@ export class Sim {
     const c = this.c, W = Math.max(...list.map(p => p.x)), made = new Map(), B = blueprint(list), X = x => ox + (flip ? W - x : x) + .5, Y = y => oy - y - .72;
     const make = (q, key, x, y) => {
       const d = PARTS[key] || (key === 'shkiv' ? { rotor: 1, R: .3, m: .2, hp: 120 } : {}), lvl = q.lvl || 0, strong = (1 + lvl * .5) * (this.plan('svarka') && side === 'me' ? 2 : 1) * (c.cond === 'weak' ? .5 : 1);
-      const p = { key, id: q.id, side, rot: q.rot || 0, eff: 1 + lvl * .3, m: key === 'cargo' ? TASKS[this.kind].cargo * (c.cond === 'double' ? 2 : 1) : q.m || d.m, hp: (d.hp || 120) * strong, d, links: new Set(), wx: X(x), wy: Y(y), wa: 0, on: !!d.torque && !q.wait, spent: 0, gx: x, gy: y };
+      const p = { key, id: q.id, side, rot: q.rot || 0, eff: 1 + lvl * .3, m: key === 'cargo' ? TASKS[this.kind].cargo * (c.cond === 'double' ? 2 : 1) : q.m || d.m, hp: (d.hp || 120) * strong, d, links: new Set(), wx: X(x), wy: Y(y), wa: 0, on: !!d.torque && !q.wait, dir: q.rev ? -1 : 1, spent: 0, gx: x, gy: y };
       if (key === 'cargo') p.limit = c.cond === 'fragile' || this.kind === 'lower' ? 45 : Infinity; this.parts.push(p); return p;
     }, tie = (a, b) => { a.links.add(b); b.links.add(a); };
     for (const q of list) if (!isBelt(q)) made.set(q, make(q, q.key, q.x, q.y));
     for (const l of B.links) tie(made.get(l.a), made.get(l.b));
     const ax = new Map(); for (const s of B.spins) { const r = s.rotors.map(x => made.get(x)); for (const b of B.belts) if (b.a === s || b.z === s) { const p = make(b.b, 'shkiv', s.x, s.y); p.belt = true; r.push(p); } if (!r.length) continue; r.slice(1).forEach(p => tie(r[0], p)); const a = { host: made.get(s.host), r: r[0], all: r }; ax.set(s, a); this.axles.push(a); }
     for (const m of B.mesh) this.gears.push({ a: ax.get(m.a), z: ax.get(m.z), k: m.k }); for (const b of B.belts) this.gears.push({ a: ax.get(b.a), z: ax.get(b.z), k: -1, belt: true });
-    for (const r of B.racks) { const f = made.get(r.f), d = dirOf(r.f), g = ax.get(r.s), cx = r.x - r.s.x, cy = -(r.y - r.s.y), up = -cy * .5 * d[0] + cx * .5 * d[1]; this.slides.push({ f, host: g.host, g, d, k: -1 / up }); }
+    for (const r of B.racks) { const f = made.get(r.f), d = dirOf(r.f), g = ax.get(r.s), cx = r.x - r.s.x, cy = -(r.y - r.s.y), up = -cy * .5 * d[0] + cx * .5 * d[1]; this.slides.push({ f, host: g.host, g, d, k: -1 / up, at: Math.abs(r.x - r.f.x) + Math.abs(r.y - r.f.y) }); }
     for (const p of made.values()) if (p.key === 'izolenta') for (const q of p.links) q.hp *= 4;
     return made;
   }
@@ -131,7 +131,7 @@ export class Sim {
     }
     dead.forEach(b => this.world.destroyBody(b));
     for (const a of this.axles) { const { host: h, r } = a; if (h.body === r.body) continue; a.j = this.world.createJoint(new RevoluteJoint({ bodyA: h.body, bodyB: r.body, localAnchorA: this.spot(h, 0, 0), localAnchorB: this.spot(r, 0, 0), referenceAngle: 0, enableMotor: true, motorSpeed: 0, maxMotorTorque: .05, collideConnected: false })); }
-    for (const s of this.slides) { const { f, host: h, d } = s; if (f.body === h.body || !h.body) continue; s.off ||= [f.wx - h.wx, f.wy - h.wy]; const c = Math.cos(h.la), q = Math.sin(h.la); s.j = this.world.createJoint(new PrismaticJoint({ bodyA: h.body, bodyB: f.body, localAnchorA: this.spot(h, ...s.off), localAnchorB: this.spot(f, 0, 0), localAxisA: Vec2(c * d[0] - q * d[1], q * d[0] + c * d[1]), referenceAngle: h.la - f.la, enableLimit: true, lowerTranslation: -.05, upperTranslation: 2.05, collideConnected: false })); if (s.g.j && s.g.host.body === h.body) s.gj.j = this.world.createJoint(new GearJoint({}, h.body, f.body, s.g.j, s.j, s.k)); }
+    for (const s of this.slides) { const { f, host: h, d } = s; if (f.body === h.body || !h.body) continue; s.off ||= [f.wx - h.wx, f.wy - h.wy]; const c = Math.cos(h.la), q = Math.sin(h.la); s.j = this.world.createJoint(new PrismaticJoint({ bodyA: h.body, bodyB: f.body, localAnchorA: this.spot(h, ...s.off), localAnchorB: this.spot(f, 0, 0), localAxisA: Vec2(c * d[0] - q * d[1], q * d[0] + c * d[1]), referenceAngle: h.la - f.la, enableLimit: true, lowerTranslation: s.at - 2.3, upperTranslation: s.at + .3, /* пока зубья рейки достают до шестерни */ collideConnected: true })); if (s.g.j && s.g.host.body === h.body) s.gj.j = this.world.createJoint(new GearJoint({}, h.body, f.body, s.g.j, s.j, s.k)); }
     for (const g of this.gears) if (g.a.j && g.z.j && g.a.host.body === g.z.host.body) g.j = this.world.createJoint(new GearJoint({}, g.a.r.body, g.z.r.body, g.a.j, g.z.j, g.k));
   }
   dead(p) { const { cond, weather } = this.c, t = p.d.tags || []; return p.side === 'me' && ((cond === 'quiet' && t.includes('loud')) || (weather === 'rain' && t.includes('fire')) || (weather === 'heat' && t.includes('live')) || (!this.air && ['shar', 'parashut', 'lopasti'].includes(p.key))); }
@@ -161,7 +161,7 @@ export class Sim {
     if (!p || p.fired || this.done) return false; const d = dirOf(p), k = p.eff * (this.plan('tugaya') ? 1.4 : 1); this.pose(p); const c = Math.cos(p.wa), s = Math.sin(p.wa), wx = c * d[0] - s * d[1], wy = s * d[0] + c * d[1];
     if (p.key === 'cargo') { p.fired = true; this.cut(p); return true; }
     if (this.dead(p)) return false;
-    if (p.d.torque) { p.on = !p.on; return true; }
+    if (p.d.torque) return this.drive(p, p.on ? 0 : p.dir);
     p.fired = true; p.at = this.t;
     if (p.key === 'pruzhina') {
       const E = 150 * k, q = this.neighbour(p, d);
@@ -172,6 +172,8 @@ export class Sim {
     if (p.key === 'shar') { this.cut(p); this.regroup(); this.kill(p); }
     return true;
   }
+  // привод: 1 вперёд, -1 назад, 0 стоп. После «стоп» держит ось, как тормоз
+  drive(p, dir) { if (!p?.d.torque || this.done || this.dead(p)) return false; p.on = dir !== 0; p.brake = !dir; if (dir) p.dir = dir; return true; }
   kill(p) { this.world.destroyBody(p.body); this.parts = this.parts.filter(q => q !== p); this.gone++; }
   // полная кинетическая энергия машины: движение плюс вращение
   energy() { let E = 0, m = 0, px = 0, py = 0; for (const b of new Set(this.parts.filter(p => p.side === 'me').map(p => p.body))) { const v = b.getLinearVelocity(), M = b.getMass(), w = b.getAngularVelocity(), c = b.getWorldCenter(), I = b.getInertia() - M * b.getLocalCenter().lengthSquared(); E += M * (v.x * v.x + v.y * v.y) / 2 + I * w * w / 2; m += M; px += M * v.x; py += M * v.y; } return { E, m, v: Math.hypot(px, py) / (m || 1) }; }
@@ -179,15 +181,16 @@ export class Sim {
   wind() { const w = this.c.weather; return this.air ? w === 'wind' ? 5 : w === 'storm' ? -5 : 0 : 0; }
   forces() {
     const w = this.wind(), torn = this.c.weather === 'tornado' && this.air ? this.twister() : null;
+    const thin = p => 1 / (1 + Math.max(0, this.map.start - p.wy - 20) / 40); // выше двадцати метров воздух редеет
     const boost = side => (1 + .4 * this.parts.filter(p => p.key === 'navoz' && p.side === side && p.links.size).length) * (side === 'me' && this.plan('smazka') ? 1.4 : 1);
-    for (const a of this.axles) { const h = a.host, run = h.on && !this.dead(h) && !(h.d.time && h.spent > h.d.time); if (run) h.spent += STEP; h.run = run; if (a.j) { a.j.setMotorSpeed(run ? h.d.speed * (h.side === 'foe' ? -1 : 1) : 0); a.j.setMaxMotorTorque(run ? h.d.torque * h.eff * boost(h.side) : .05); a.w = a.j.getJointSpeed(); a.all.forEach(p => { p.w = a.w; }); } }
+    for (const a of this.axles) { const h = a.host, run = h.on && !this.dead(h) && !(h.d.time && h.spent > h.d.time); if (run) h.spent += STEP; h.run = run; if (a.j) { const spent = h.d.time && h.spent > h.d.time; a.j.setMotorSpeed(run ? h.d.speed * h.dir * (h.side === 'foe' ? -1 : 1) : 0); a.j.setMaxMotorTorque(run || (h.brake && !spent) ? h.d.torque * h.eff * boost(h.side) : .05); if (run || h.brake) h.body.setAwake(true); a.w = a.j.getJointSpeed(); a.all.forEach(p => { p.w = a.w; }); } }
     for (const p of this.parts) {
       this.pose(p); const b = p.body, at = Vec2(p.wx, p.wy), v = b.getLinearVelocityFromWorldPoint(at), push = (x, y) => b.applyForce(Vec2(x, y), at, true), d = dirOf(p), c = Math.cos(p.wa), s = Math.sin(p.wa), dx = c * d[0] - s * d[1], dy = s * d[0] + c * d[1], dead = this.dead(p);
       if (w) push((p.key === 'shar' ? 1.1 : .5) * (w - v.x * .4), 0);
       if (torn) { const x = p.wx - torn, y = p.wy - this.map.start; if (Math.abs(x) < 1.8 && y > -6) push(-x * 5, -14 * (1 - Math.abs(x) / 1.8)); }
-      if (p.key === 'shar' && !dead) push(-v.x * .5, -(p.m * this.g + 18 * p.eff * (this.plan('geliy') ? 1.5 : 1) * (this.c.weather === 'heat' ? 1.5 : 1)) - v.y * Math.abs(v.y) * .25);
+      if (p.key === 'shar' && !dead) push(-v.x * .5, -(p.m * this.g + 18 * thin(p) * p.eff * (this.plan('geliy') ? 1.5 : 1) * (this.c.weather === 'heat' ? 1.5 : 1)) - v.y * Math.abs(v.y) * .25);
       if (p.key === 'raketa' && p.fired && this.t - p.at < 2 + this.plan('dozhig')) { push(dx * 90 * p.eff, dy * 90 * p.eff); p.burn = true; } else p.burn = false;
-      if (p.key === 'lopasti' && !dead && p.w) { const a = this.axles.find(x => x.all.includes(p)); if (a) { const h = a.host, q = Math.cos(h.wa), z = Math.sin(h.wa), F = Math.min(p.w * p.w * .5, 90) * p.eff; h.body.applyForce(Vec2((q * d[0] - z * d[1]) * F, (z * d[0] + q * d[1]) * F), at, true); b.applyTorque(-p.w * Math.abs(p.w) * .03, true); } }
+      if (p.key === 'lopasti' && !dead && p.w) { const a = this.axles.find(x => x.all.includes(p)); if (a) { const h = a.host, q = Math.cos(h.wa), z = Math.sin(h.wa), ax = v.x * (q * d[0] - z * d[1]) + v.y * (z * d[0] + q * d[1]), W = Math.abs(p.w), F = clamp(W * (W - ax * .6) * .62, 0, 110) * thin(p) * p.eff; h.body.applyForce(Vec2((q * d[0] - z * d[1]) * F, (z * d[0] + q * d[1]) * F), at, true); b.applyTorque(-p.w * Math.abs(p.w) * .03, true); } }
       if (p.key === 'parashut' && p.fired && !dead) { const rx = v.x - w, sp = Math.hypot(rx, v.y), f = Math.min(sp * sp * 4.5 * p.eff, sp * b.getMass() * 25); if (sp > .1) b.applyForce(Vec2(-rx / sp * f, -v.y / sp * f), b.getWorldPoint(this.spot(p, 0, -1)), true); }
       if (p.key === 'kot' && !dead) { let a = b.getAngle() % (2 * Math.PI); if (a > Math.PI) a -= 2 * Math.PI; if (a < -Math.PI) a += 2 * Math.PI; const I = b.getInertia(); b.applyTorque(clamp(-a * I * 40 - b.getAngularVelocity() * I * 9, -160, 160), true); }
     }
@@ -204,6 +207,7 @@ export class Sim {
     for (const [p, E] of this.pending) { if (!this.parts.includes(p)) continue; if (p === this.cargo && E > p.limit && !p.broken) { p.broken = E; this.cut(p); this.events.push(`Груз разбился: удар ${Math.round(E)} Дж.`); } else if (E > p.hp && (p.links.size || this.axles.some(a => a.host === p || a.all.includes(p)))) { this.cut(p); p.torn = true; } } this.pending.length = 0;
     // груз на плече срывается, когда летит вперёд и вверх под сорок пять градусов
     const g = this.cargo, arm = [...g.links].find(q => q.d.arm); if (arm && this.t > .15) { const v = g.body.getLinearVelocityFromWorldPoint(Vec2(g.wx, g.wy)); if (v.x > 3 && v.y < 0 && -v.y < v.x * 1.15) { g.fired = true; this.cut(g); } }
+    if (!this.stuck && this.t > 1) for (const s of this.slides) if (s.j && s.g.host.run && Math.abs(s.g.w || 0) < .1 && Math.abs(s.j.getJointTranslation()) < .5) { this.stuck = true; this.events.push('Рейка не идёт. Попробуй задний ход или сцепи шестерню с другим концом рейки.'); }
     if (this.dirty) this.regroup(); this.sparks = this.sparks.filter(s => this.t - s.t < .35);
     this.parts.forEach(p => this.pose(p)); this.judge();
   }

@@ -20,7 +20,7 @@
 ## Запуск и проверки
 
 ```bash
-python3 -m http.server 8137   # открыть http://localhost:8137
+node tools/serve.mjs           # открыть http://localhost:8137
 npm test                      # проверки физики и правил
 npm run balance               # бот играет забеги целиком
 npm run tasks                 # как часто бот решает каждое задание
