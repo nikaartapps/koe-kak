@@ -1,6 +1,6 @@
 // Рисует детали, верстак и мир тонкими линиями на холсте. Единица рисунка: метр, толщина линий постоянна в пикселях.
 import { PARTS } from './data.js';
-import { dirOf, isRotor, isBelt, isFrame, cellsOf, armEnd, blueprint, attached, balance } from './sim.js';
+import { dirOf, isRotor, isBelt, isFrame, cellsOf, armEnd, blueprint, attached, balance, idle } from './sim.js';
 const T = Math.PI * 2; let C = { ink: '#14181b', bg: '#e9edef', tape: '#1746d1', soft: '#5b656b', line: '#0003' };
 export function colours() { const s = getComputedStyle(document.documentElement), v = k => s.getPropertyValue(k).trim(); C = { ink: v('--ink'), bg: v('--bg'), tape: v('--tape'), soft: v('--soft'), line: v('--line') }; }
 const path = (g, pts, close) => { g.beginPath(); pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); if (close) g.closePath(); };
@@ -92,6 +92,7 @@ export class View {
     for (const p of list.filter(isRotor).sort((a, b) => (PARTS[b.key].R || 0) - (PARTS[a.key].R || 0))) this.part(p, X(p.x), Y(p.y), 0, { rot: p.rot, dim: dim(p) || p === o.drag, ph: phase.get(p) || 0 });
     for (const p of list.filter(isBelt)) { g.save(); if (dim(p)) g.globalAlpha = .3; belt(g, X(p.x), Y(p.y), X(p.x2), Y(p.y2), 0); for (const [x, y] of [[p.x, p.y], [p.x2, p.y2]]) { g.save(); g.translate(X(x), Y(y)); ART.shkiv(g); g.restore(); } g.restore(); }
     for (const p of list) { const d = PARTS[p.key]; if (d?.turn && d.tap || p.key === 'lopasti') { g.save(); g.translate(X(p.x), Y(p.y)); arrow(g, dirOf(p)); g.restore(); } if (p.wait) { g.save(); g.fillStyle = C.tape; g.fillRect(X(p.x) + .16, Y(p.y) - .38, .06, .2); g.fillRect(X(p.x) + .28, Y(p.y) - .38, .06, .2); g.restore(); } }
+    for (const p of idle(list)) { g.save(); g.strokeStyle = C.tape; g.lineWidth *= 1.6; g.setLineDash([.14, .11]); g.beginPath(); g.arc(X(p.x), Y(p.y), .64, 0, T); g.stroke(); g.restore(); } // сюда просится колесо
     const c = balance(list.filter(p => ok.has(p)), o.cargo); if (c.m && list.length > 1) { const x = c.x, y = top - c.y - .22; g.save(); g.strokeStyle = C.tape; ring(g, x, y, .11, .9); line(g, x - .17, y, x + .17, y, x, y - .17, x, y + .17); g.restore(); }
     this.mini(m, kind, null, o.fog);
   }

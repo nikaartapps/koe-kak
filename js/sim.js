@@ -31,6 +31,8 @@ export function blueprint(parts) {
   const S = [...spin.values()], mesh = []; for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) { const d = Math.hypot(S[i].x - S[j].x, S[i].y - S[j].y); for (const a of S[i].rotors) for (const b of S[j].rotors) if (def(a).gear && def(b).gear && Math.abs(def(a).R + def(b).R - d) < .01) mesh.push({ a: S[i], z: S[j], k: def(b).R / def(a).R }); }
   return { links, spins: S, mesh, belts, racks, loose, at };
 }
+// приводы, на оси которых ничего нет: они крутятся вхолостую
+export function idle(parts) { const B = blueprint(parts), busy = new Set([...B.spins.filter(s => s.rotors.length).map(s => s.host), ...B.belts.flatMap(b => [b.a.host, b.z.host])]); return parts.filter(p => def(p).torque && !busy.has(p)); }
 export function attached(parts) { // всё, что связано с грузом: креплениями, осями, рейками
   const core = parts.find(p => p.key === 'cargo') || parts[0], B = blueprint(parts), seen = new Set([core]), q = [core], pairs = B.links.map(l => [l.a, l.b]); B.spins.forEach(s => s.rotors.forEach(r => pairs.push([s.host, r]))); B.racks.forEach(r => pairs.push([r.f, r.s.host])); B.belts.forEach(b => pairs.push([b.b, b.a.host], [b.b, b.z.host]));
   while (q.length) { const p = q.pop(); for (const [a, b] of pairs) { const o = a === p ? b : b === p ? a : null; if (o && !seen.has(o)) { seen.add(o); q.push(o); } } } return seen;

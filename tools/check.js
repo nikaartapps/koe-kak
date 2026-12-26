@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
 import * as B from '../js/bench.js';
-import { Sim, attached, blueprint } from '../js/sim.js';
+import { Sim, attached, blueprint, idle } from '../js/sim.js';
 import { SAMPLES, build } from '../js/samples.js';
 import { PARTS, TASKS, WEATHER, CONDS } from '../js/data.js';
 let id = 1, n = 0; const P = (key, x, y, o = {}) => ({ key, x, y, rot: 0, lvl: 0, id: key === 'cargo' ? 0 : id++, ...o });
@@ -14,6 +14,7 @@ const speed = (S, i) => S.axles[i].w;
 
 test('шестерни 1:3 дают втрое меньше оборотов и обратный ход', () => { const S = go(sim([...base(), P('palka', 1, 1), P('palka', 2, 1), P('palka', 3, 1), P('homyak', 1, 2), P('palka', 2, 2), P('palka', 3, 2), P('shest', 1, 2), P('shest2', 3, 2)]), 3); near(speed(S, 0), 10, .3, 'малая'); near(speed(S, 1), -10 / 3, .2, 'большая'); });
 test('ремень крутит в ту же сторону с той же скоростью', () => { const S = go(sim([...base(), P('homyak', 1, 1), P('palka', 2, 1), P('palka', 3, 1), P('remen', 1, 1, { x2: 3, y2: 1 })]), 3); near(speed(S, 0), 10, .3, 'первая'); near(speed(S, 1), 10, .3, 'вторая'); });
+test('привод с пустой осью замечен, с колесом или ремнём нет', () => { const L = [P('cargo', 2, 1), P('palka', 0, 0), P('homyak', 1, 0), P('palka', 2, 0), P('koleso', 0, 0), P('koleso', 2, 0)]; assert.equal(idle(L).length, 1); assert.equal(idle([...L, P('remen', 1, 0, { x2: 2, y2: 0 })]).length, 0); assert.equal(idle([...L, P('koleso', 1, 0)]).length, 0); const go1 = x => go(sim([...L, ...x]), 4).cargo.wx; near(go1([]), 2.5, .3, 'без ремня стоит'); assert.ok(go1([P('remen', 1, 0, { x2: 2, y2: 0 })]) > 5, 'с ремнём едет'); });
 test('рейка поднимает груз', () => { const S = go(sim(build(SAMPLES[4])), 2); assert.ok(-S.cargo.wy > 4, `высота ${-S.cargo.wy}`); });
 test('тяжёлая машина разгоняется медленнее', () => { const car = x => go(sim([P('homyak', 0, 0), P('palka', 1, 0), P('homyak', 2, 0), P('koleso', 0, 0), P('koleso', 2, 0), P('cargo', 1, 1), ...x]), .7).energy().v; const a = car([]), b = car([P('kirpich', 0, 1), P('kirpich', 2, 1)]); assert.ok(b < a * .8, `${b} против ${a}`); });
 test('покой: машина без привода никуда не едет и не ломается', () => { const S = go(sim(base()), 5); near(S.cargo.wx, 4.5, .05, 'сдвиг'); assert.equal(S.parts.filter(p => p.torn).length, 0); });

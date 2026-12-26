@@ -1,7 +1,7 @@
 import { TAGS, PARTS, PLANS, MAX_PLANS, WEATHER, CONDS, FOES, LEVELS, TASKS } from './data.js';
 import * as E from './engine.js';
 import * as B from './bench.js';
-import { Sim, course, attached, blueprint, balance, isRotor, isBelt, isFrame, cellsOf, STEP } from './sim.js';
+import { Sim, course, attached, idle, blueprint, balance, isRotor, isBelt, isFrame, cellsOf, STEP } from './sim.js';
 import { View, icon, SIZE } from './view.js';
 import { FACES, svg } from './faces.js';
 import { SAMPLES, build } from './samples.js';
@@ -125,10 +125,11 @@ function triggers(w, s) { // во время запуска лоток прев�
   const t = $('#hand'); t.className = 'tray fire'; const list = s.actives().sort((a, b) => (a.key === 'cargo') - (b.key === 'cargo') || !!a.d.torque - !!b.d.torque);
   t.innerHTML = list.map(p => `<button class="part ${p.d.torque ? p.on ? 'on' : 'off' : 'on'}" data-a="fire" data-id="${p.id}">${ic(p.key)}<span class="nm">${p.key === 'cargo' ? 'Отпустить груз' : p.d.torque ? `${PARTS[p.key].name}: ${p.on ? 'стоп' : 'пуск'}` : PARTS[p.key].name}</span></button>`).join(''); paint(t);
 }
+const empty = w => { const p = idle(w.list)[0]; return p ? `<b>${PARTS[p.key].name}: на оси пусто, крутить нечего.</b> Перетащи колесо прямо на эту деталь или протяни от неё ремень к колесу.` : ''; };
 function tell(w, html) {
   const p = w.sel, d = p && PARTS[p.key]; let h = html;
-  if (!h && p) h = p.key === 'cargo' ? '<b>Груз.</b> Его нужно доставить. Он тоже скрепляется с соседями.' : `${tellPart(p)} <span class="does">${d.turn ? '<button class="lk" data-a="turn">Повернуть</button>' : ''}${d.torque ? `<button class="lk" data-a="hold">${p.wait ? 'Включать сразу' : 'Включать вручную'}</button>` : ''}<button class="lk" data-a="off">Убрать</button></span>`;
-  $('.info').innerHTML = h || w.hint?.() || '<span>Перетащи деталь на верстак. Нажми на неё, чтобы узнать больше.</span>';
+  if (!h && p) h = p.key === 'cargo' ? '<b>Груз.</b> Его нужно доставить. Он тоже скрепляется с соседями.' : `${empty(w) || tellPart(p)} <span class="does">${d.turn ? '<button class="lk" data-a="turn">Повернуть</button>' : ''}${d.torque ? `<button class="lk" data-a="hold">${p.wait ? 'Включать сразу' : 'Включать вручную'}</button>` : ''}<button class="lk" data-a="off">Убрать</button></span>`;
+  $('.info').innerHTML = h || (w.list.length > 1 && !w.after && run?.n !== 0 && empty(w)) || w.hint?.() || '<span>Перетащи деталь на верстак. Нажми на неё, чтобы узнать больше.</span>';
 }
 function changed(w) { w.pick = null; w.dirty = 60; if (w.sel && !w.list.includes(w.sel)) w.sel = null; w.changed(); tray(w); tell(w); }
 function drop(w, c, x, y, end) { // ставит деталь из лотка или двигает стоящую
@@ -140,7 +141,7 @@ const at = (w, cx, cy) => { const [x, y] = w.view.toWorld(cx, cy); return [Math.
 const stackAt = (w, x, y) => [...w.list.filter(p => isRotor(p) && p.x === x && p.y === y).reverse(), ...w.list.filter(p => isBelt(p) && ((p.x === x && p.y === y) || (p.x2 === x && p.y2 === y))), ...[B.frameAt(w.list, x, y)].filter(Boolean)];
 function launch(w) {
   if (w.sim) return; if (w.list.length < 2) { S.jam(); return tell(w, '<b>К грузу ещё ничего не прикреплено.</b>'); }
-  const ok = attached(w.list); w.sel = w.pick = w.over = null; w.said = ''; w.sim = new Sim({ parts: w.list.filter(p => ok.has(p)), contract: w.contract, n: w.n, plans: w.plans, sandbox: w.sandbox }); w.paused = false; $('.battle').classList.add('running'); $('.say').textContent = ''; S.note(4); controls(w); tell(w, '<span>Кнопками внизу можно включать и выключать детали на ходу.</span>');
+  const ok = attached(w.list); w.sel = w.pick = w.over = null; w.said = ''; w.sim = new Sim({ parts: w.list.filter(p => ok.has(p)), contract: w.contract, n: w.n, plans: w.plans, sandbox: w.sandbox }); w.paused = false; $('.battle').classList.add('running'); $('.say').textContent = ''; S.note(4); controls(w); tell(w, empty(w) || '<span>Кнопками внизу можно включать и выключать детали на ходу.</span>');
 }
 function halt(w) { w.sim = null; $('.battle').classList.remove('running'); w.view.cam = null; w.dirty = 60; w.view.look(w.W / 2, w.map().start - w.H / 2, w.view.w / (w.W + 1)); controls(w); tray(w); tell(w); if ($('.got')) $('.got').style.width = '0'; }
 function controls(w) {
