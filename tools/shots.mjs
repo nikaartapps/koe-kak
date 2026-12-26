@@ -1,5 +1,5 @@
-// Снимки экранов в скрытом Chrome, без зависимостей: node tools/shots.mjs <папка> <ширина> <высота> play|sky
-// Сам играет ботом: собирает лучший механизм через правила и нажимает настоящие кнопки.
+// Снимки экранов в скрытом Chrome, без зависимостей: node tools/shots.mjs <папка> <ширина> <высота> play|box
+// Нажимает настоящие кнопки и перетаскивает детали мышью.
 import { spawn } from 'node:child_process';
 import { writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,30 +15,25 @@ try {
   const cmd = (method, params = {}) => new Promise(r => { wait[++id] = r; ws.send(JSON.stringify({ id, method, params })); });
   const js = async s => { const r = await cmd('Runtime.evaluate', { expression: `(async()=>{${s}})()`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) console.log('ОШИБКА', r.exceptionDetails.exception?.description); return r.result?.value; };
   const shot = async n => { const r = await cmd('Page.captureScreenshot', { format: 'png' }); writeFileSync(`${dir}/${n}.png`, Buffer.from(r.data, 'base64')); };
-  await cmd('Runtime.enable'); await cmd('Page.enable'); await cmd('Emulation.setDeviceMetricsOverride', { width: +W, height: +H, deviceScaleFactor: 1, mobile: W < 700 });
+  await cmd('Runtime.enable'); await cmd('Page.enable'); await cmd('Emulation.setDeviceMetricsOverride', { width: +W, height: +H, deviceScaleFactor: 1, mobile: W < 700 }); if (W < 700) await cmd('Emulation.setTouchEmulationEnabled', { enabled: true });
   const nav = async () => { await cmd('Page.navigate', { url: base }); await zz(400); if ((await js(`return location.href`)) === 'about:blank') await cmd('Page.navigate', { url: base }); for (let i = 0; i < 60 && !(await js(`return !!document.querySelector('.screen') && document.fonts.check('100 20px Jost')`)); i++) await zz(100); await zz(700); if (!(await js(`return !!document.querySelector('.screen')`))) console.log('экран не открылся', await js(`return location.href + ' ' + document.readyState + ' ' + document.body.innerHTML.slice(0, 200) + await import('/js/main.js').then(() => ' ok', e => ' ' + e.stack)`)); };
   const click = q => js(`document.querySelector('${q}')?.click()`);
-  const over = () => js(`return document.documentElement.scrollWidth - innerWidth + ' ' + (document.querySelector('.screen').scrollHeight - innerHeight)`);
-  const BEST = `const E = await import('./js/engine.js'); const run = JSON.parse(localStorage.getItem('koe-kak-run')); const b = run.battle; let top = null; const rec = (s, rest) => { if (s.length) { const r = E.evaluate(run, s); if (!top || r.total > top.t) top = { t: r.total, ids: s.map(c => c.id) }; } if (s.length < Math.min(5, b.size)) rest.forEach((c, i) => rec([...s, c], rest.filter((_, j) => j !== i))); }; rec([], b.hand); for (const i of top.ids) document.querySelector('#hand [data-id="' + i + '"]').click();`;
+  const over = async n => console.log(n, 'выход за край:', await js(`return document.documentElement.scrollWidth - innerWidth + ' ' + (document.querySelector('.screen').scrollHeight - innerHeight)`));
+  // настоящее перетаскивание: от детали в лотке к клетке верстака
+  const drag = async (key, cx, cy) => {
+    const p = JSON.parse(await js(`const c = document.querySelector('#hand canvas[data-k=${key}]').getBoundingClientRect(), r = document.querySelector('.stage').getBoundingClientRect(), b = window.kk.view.cam, t = window.kk.map().start; return JSON.stringify([c.left + c.width / 2, c.top + c.height / 2, r.left + r.width / 2 + (${cx} + .5 - b.x) * b.s, r.top + r.height / 2 + (t - ${cy} - .72 - b.y) * b.s])`));
+    if (W < 700) { // телефон: настоящие касания, деталь висит над пальцем на 46 точек выше
+      const t = (type, x, y) => cmd('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] }); await t('touchStart', p[0], p[1]); for (let i = 1; i <= 12; i++) { await t('touchMove', p[0] + (p[2] - p[0]) * i / 12, p[1] + (p[3] + 46 - p[1]) * i / 12); await zz(16); } if (key === shotKey) await shot('3-drag'); await t('touchEnd'); return;
+    }
+    const m = (type, x, y) => cmd('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: 1, clickCount: 1 }); await m('mousePressed', p[0], p[1]); for (let i = 1; i <= 6; i++) await m('mouseMoved', p[0] + (p[2] - p[0]) * i / 6, p[1] + (p[3] - p[1]) * i / 6); if (key === shotKey) await shot('3-drag'); await m('mouseReleased', p[2], p[3]);
+  }; let shotKey = 'koleso';
   if (part === 'play') {
-  await nav(); await shot('1-title'); await click('[data-a=new]'); await zz(2200); await shot('2-contract');
-  await click('[data-a=next]'); await zz(700); await shot('3-hand'); await js(BEST); await zz(500); await shot('4-built');
-  await click('[data-a=launch]'); await zz(1900); await shot('5-run1'); await zz(1200); await shot('6-run2');
-  const where = () => js(`return document.querySelector('.battle') ? 'battle' : document.querySelector('[data-a=collect]') ? 'win' : document.querySelector('.shop') ? 'shop' : document.querySelector('[data-a=roll]') ? 'contract' : document.querySelector('.gifts') ? 'gift' : document.querySelector('[data-a=quit]') ? 'over' : '?'`);
-  let seen = new Set(), n = 0;
-  for (let i = 0; i < 40 && n < 4; i++) {
-    const w = await where(); if (!seen.has(w) || w === 'battle') console.log(w, 'выход за край:', await over());
-    if (w === 'battle') { const free = await js(`return !document.querySelector('[data-a=launch]').disabled || !document.querySelector('#hand button')?.disabled`); if (free) { if (!(await js(`return document.querySelectorAll('.slot:not(.empty)').length`))) await js(BEST); if (n) { await zz(300); await shot(`b${n + 1}`); } await click('[data-a=launch]'); await zz(300); } await click('.stage'); await zz(1200); continue; }
-    if (!seen.has(w)) { await zz(1700); await shot('7-' + w); seen.add(w); }
-    if (w === 'over') break;
-    if (w === 'win') { n++; await click('[data-a=collect]'); } if (w === 'contract') await click('[data-a=next]');
-    if (w === 'shop') { await click('[data-a=buy]:not(:disabled)'); await zz(100); await shot('8-shop-after'); await click('[data-a=fight]'); } if (w === 'gift') await click('[data-a=gift][data-k]');
-    await zz(500);
+    await nav(); await zz(900); await shot('1-title'); await over('заставка'); await click('[data-a=rules]'); await zz(200); await shot('1-rules'); await over('правила'); await click('[data-a=home]'); await click('[data-a=new]'); await zz(2300); await shot('2-contract'); await over('контракт');
+    await click('[data-a=next]'); await zz(900); await shot('3-hand'); await over('бой'); await drag('koleso', 1, 0); shotKey = ''; await zz(600); await shot('4-built'); console.log(await js(`return document.querySelector('.info').innerText`));
+    await click('[data-a=launch]'); await zz(1500); await shot('5-run'); for (let i = 0; i < 200 && !(await js(`return !!document.querySelector('[data-a=collect]')`)); i++) await zz(100); await zz(300); await shot('6-win'); await click('[data-a=collect]'); await zz(2500); await shot('7-contract'); await click('[data-a=next]'); await zz(400); await shot('8-shop'); await click('[data-a=buy]:not(:disabled)'); await click('[data-a=fight]'); await zz(900); await shot('9-battle2'); await over('бой 2');
+    await js(`document.querySelector('[data-a=pick]').click()`); await zz(200); await shot('9-pick'); await click('[data-a=launch]'); await zz(300); console.log(await js(`return document.querySelector('.info').innerText`));
+  } else { await nav(); await click('[data-a=box]'); await zz(700); await shot('b-box'); await over('песочница');
+    for (const [i, t] of [[1, 2500], [2, 2500], [3, 900], [4, 900], [5, 1500]]) { await click('[data-a=samples]'); if (i === 1) { await zz(100); await shot('b-samples'); } await click(`[data-a=sample][data-i="${i}"]`); await zz(900); await shot('b' + i); await click('[data-a=launch]'); await zz(t); await shot('b' + i + '-run'); await click('[data-a=end]'); await zz(200); }
+    await click('[data-a=setup]'); await zz(100); await shot('b-setup'); for (const [k, w, c] of [['fight', 'rain', 'none'], ['saw', 'fog', 'none'], ['moon', 'clear', 'moon'], ['put', 'tornado', 'bumpy'], ['flip', 'heat', 'none'], ['lower', 'storm', 'none']]) { await js(`for (const [a, b] of [['kind', '${k}'], ['weather', '${w}'], ['cond', '${c}']]) document.querySelector('.sheet [data-k=' + a + '][data-v=' + b + ']').click(); document.querySelector('.sheet').hidden = true;`); await zz(700); await shot('w-' + k); await click('[data-a=launch]'); await zz(1600); await shot('w-' + k + '-run'); await click('[data-a=end]'); await click('[data-a=setup]'); }
   }
-  } else { await nav();
-  // проверка тем: подставляем условия и смотрим бой
-  for (const [w, c, f] of [['clear', 'moon', 'kosmos'], ['tornado', 'none', 'ded'], ['fog', 'reverse', 'belka'], ['heat', 'double', 'kran'], ['rain', 'blackout', 'prorab']]) {
-    await js(`const E = await import('./js/engine.js'); const D = await import('./js/data.js'); const r = E.newRun(); r.n = 9; r.plans = ['mesto', 'karman', 'gost']; r.contract = { task: D.TASKS.at(-7), weather: '${w}', cond: '${c}', foe: '${f}', rolls: 0, seen: true }; E.startBattle(r); r.screen = 'battle'; localStorage.setItem('koe-kak-run', JSON.stringify(r));`);
-    await nav(); await click('[data-a=resume]'); await zz(500); await js(BEST); await zz(1300); await shot(`w-${w}-${c}`); console.log(w, c, 'выход за край:', await over());
-  } }
 } catch (e) { console.log(e); } finally { bye(); }

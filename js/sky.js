@@ -19,10 +19,6 @@ function draw() {
   const ink = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || '#000';
   g.strokeStyle = g.fillStyle = ink; g.lineWidth = 1;
   if (moon) { g.globalAlpha = .4; const q = Math.min(W * .16, H * .3); g.beginPath(); g.arc(W * (W > 760 ? .74 : .5), H * .4, q, 0, 7); g.stroke(); g.beginPath(); g.ellipse(W * (W > 760 ? .74 : .5), H * .4, q * .5, q, .4, -1.45, 1.6); g.stroke(); }
-  if (kind === 'tornado') {
-    g.globalAlpha = .26; const cx = W * (W > 760 ? .74 : .6), top = 6, h = H - 8;
-    for (let i = 0; i < 26; i++) { const k = i / 25, w = 10 + (1 - k) ** 1.6 * Math.min(W * .3, 210); g.beginPath(); g.ellipse(cx + Math.sin(t * 2 + k * 5) * 26 * k, top + k * h, w, w * .1 + 2, 0, t * 6 + i, t * 6 + i + 4.6); g.stroke(); }
-  }
   if (kind === 'heat') { g.globalAlpha = .4; const q = Math.min(W * .16, H * .3); g.beginPath(); g.arc(W * (W > 760 ? .74 : .5), H * .4, q, 0, 7); g.stroke(); }
   for (const b of bits) {
     if (b.star) { g.globalAlpha = .35 + .3 * Math.sin(t + b.p); g.beginPath(); g.arc(b.x, b.y, b.l, 0, 7); g.fill(); continue; }

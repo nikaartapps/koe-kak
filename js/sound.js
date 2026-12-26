@@ -20,3 +20,5 @@ export const put = () => tone(190, 0, .09, 'triangle', .16, 90);
 export const jam = () => tone(95, 0, .16, 'sawtooth', .05, 60);
 export const win = () => [0, 2, 4, 5, 7, 10].forEach((n, i) => note(n + 2, i * .08));
 export const lose = () => [5, 3, 1, 0].forEach((n, i) => tone(hz(n) / 2, i * .16, .4));
+export const hit = e => tone(130 - Math.min(80, e / 6), 0, .06 + Math.min(.2, e / 1500), 'triangle', Math.min(.2, .03 + e / 1400), 40);
+export const fire = k => k === 'petarda' ? tone(160, 0, .3, 'sawtooth', .14, 30) : k === 'raketa' ? tone(90, 0, 1.4, 'sawtooth', .05, 220) : k === 'pruzhina' ? tone(200, 0, .25, 'triangle', .14, 720) : click();
