@@ -18,6 +18,14 @@
 <canvas id="sky" aria-hidden="true"></canvas>
 <div id="app"></div>
 <noscript>Для игры нужен JavaScript.</noscript>
-<script type="module" src="js/main.js"></script>
+<script>
+// если на плохой сети потерялся файл, пробуем ещё два раза, потом предлагаем обновить
+function retry() {
+  const n = +(sessionStorage.kk || 0);
+  if (n < 2) { sessionStorage.kk = n + 1; setTimeout(() => location.reload(), 600); }
+  else { sessionStorage.kk = 0; document.getElementById('app').innerHTML = '<main class="screen end"><h2>Не загрузилось</h2><p>Похоже, пропала сеть.</p><div class="acts"><button class="go" onclick="location.reload()">Обновить</button></div></main>'; }
+}
+</script>
+<script type="module" src="js/main.js" onerror="retry()" onload="sessionStorage.kk = 0"></script>
 </body>
 </html>
